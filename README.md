@@ -70,7 +70,8 @@ node test/pages.test.cjs        # dist/site 以一般網站方式執行（無 cl
 | `分類參考.xlsx` | 你的活頁簿（「固定」「浮動」「工作表1」） |
 | `personal-settings.json` | 你在網頁「設定 → 匯出設定 JSON」存下的個人設定（選用） |
 | `convert_reference.py` | 套用你個人卡名與規則的 Python 版（選用） |
-| `*.eml` | 你的薪資單信件（選用；搭配 `帳本.xlsx` 會再檢查分類） |
+| `薪給/*.eml` | 你的薪資單信件（選用；搭配 `帳本.xlsx` 會再檢查分類） |
+| `銀行對帳單/*.pdf` | 存款對帳單歸檔（選用；目前沒有測試使用） |
 | `帳本.xlsx` | 含「收入」「轉帳」工作表的活頁簿，給薪資單測試用（選用） |
 | `expected_due.json` | 各帳單的繳款截止日，照紙本手填，例如 `{"TSB.pdf": "2026-11-02", "FUBON.pdf": null}`（`null` 是無需繳款；選用） |
 

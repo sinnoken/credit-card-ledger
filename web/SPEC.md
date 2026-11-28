@@ -23,7 +23,9 @@ test/fixtures/expected.json  reference output of the Python tool per file (raw r
                              (regenerate: python3 scripts/make_expected.py [path/to/convert.py])
 test/fixtures/分類參考.xlsx   the owner's workbook (sheets 固定/浮動/工作表1) used to learn 摘要→類型 — PRIVATE
 test/fixtures/personal-settings.json  optional owner settings JSON, imported before comparing to expected.json — PRIVATE
-test/fixtures/*.eml          real payslip e-mails — PRIVATE (*.eml is gitignored everywhere)
+test/fixtures/薪給/*.eml      real payslip e-mails — PRIVATE (*.eml is gitignored everywhere)
+test/fixtures/銀行對帳單/*.pdf deposit statements, archive only (no test reads them) — PRIVATE
+test/samples/薪資單範例.txt   synthetic payslip text (committed): payslip.test input, and a sample to paste into 貼上薪資單內文
 test/fixtures/帳本.xlsx       owner workbook with 收入 / 轉帳 sheets, for payslip.test — PRIVATE
 test/out/                    screenshots from e2e — PRIVATE (show statement contents)
                              Tests needing any of these print `SKIP (private fixtures not present: …)` and exit 0.

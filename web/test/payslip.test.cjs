@@ -17,12 +17,8 @@ const P = CC.payslip, E = CC.exporter, S = CC.settings;
 const sums = (st) => [st.earn, st.ded, st.gross, st.deduct, st.net];
 
 // All names and amounts below are made up.
-const CODED = [
-  '範例公司員工電子薪資單', '115/10月薪 (發薪日期：115/09/30)', '員工編號', 'A12345', '薪資項目', '金額', '說明',
-  'A1(本薪)', '30,000', '薪資所得', 'B2(伙食津貼)', '2,400', 'C3(勞保費)', '-700', '投保薪資：30300',
-  'C4(健保費)', '-450', 'C4(健保費)', '-450', '眷屬', '勞退新制', '提繳工資', '30,300', '公司提繳', '1,818',
-  '應發扣合計', '應發數小計', '32,400', '存款帳號', '123****4567', '應扣數小計', '1,600', '實發金額', '$30,800',
-].join('\n');
+// test/samples/薪資單範例.txt is also the sample users can paste into 貼上薪資單內文.
+const CODED = fs.readFileSync(path.join(__dirname, 'samples/薪資單範例.txt'), 'utf8').trim();
 
 const HTML = `<html><head><style>td{color:red}</style></head><body><p>範例公司 薪資明細</p>
 <table><tr><td>給付日期</td><td>2026/10/05</td></tr>
@@ -256,11 +252,12 @@ const b64 = (s) => Buffer.from(s, 'utf8').toString('base64').replace(/.{76}/g, '
   });
 
   // ---- private: the owner's real payslip e-mails and workbook (gitignored; no names or amounts in this file) ----
-  const emls = fs.existsSync(FIX) ? fs.readdirSync(FIX).filter((f) => /\.eml$/i.test(f)) : [];
-  if (!emls.length) console.log('SKIP payslip.test: real e-mails (private fixtures not present: test/fixtures/*.eml)');
+  const SLIPS = path.join(FIX, '薪給');
+  const emls = fs.existsSync(SLIPS) ? fs.readdirSync(SLIPS).filter((f) => /\.eml$/i.test(f)) : [];
+  if (!emls.length) console.log('SKIP payslip.test: real e-mails (private fixtures not present: test/fixtures/薪給/*.eml)');
   for (const f of emls)
     await t('real e-mail #' + (emls.indexOf(f) + 1) + ' parses and reconciles with no warning', () => {
-      const m = P.fromEml(fs.readFileSync(path.join(FIX, f)));
+      const m = P.fromEml(fs.readFileSync(path.join(SLIPS, f)));
       const st = P.parse(m.text, m);
       assert.ok(st.rows.length > 0 && /^\d{4}-\d{2}-\d{2}$/.test(st.closing));
       assert.strictEqual(st.warn, undefined, st.warn);
@@ -273,7 +270,7 @@ const b64 = (s) => Buffer.from(s, 'utf8').toString('base64').replace(/.{76}/g, '
       const s = S.applyWorkbook(S.defaults(), res);
       let known = 0, bank = 0;
       for (const f of emls) {
-        const m = P.fromEml(fs.readFileSync(path.join(FIX, f)));
+        const m = P.fromEml(fs.readFileSync(path.join(SLIPS, f)));
         for (const r of P.process(P.parse(m.text, m), P.detect(m.text, m, s), s, f)) {
           const hit = s.learned[CC.util.norm(r.desc)];
           if (!hit || hit.conflict || s.incomeTypes.includes(hit.type) !== (r.kind === 'income')) continue;
