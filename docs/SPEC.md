@@ -16,7 +16,7 @@ src/export.js      — CC.exporter
 src/app.js         — UI controller
 src/template.html  — page markup (placeholders /*__CSS__*/ and /*__JS__*/)
 src/styles.css     — page styles
-build.py           — python3 build.py -> dist/index.html (+ dist/test.html, support files)
+build.py           — bash scripts/py.sh build.py -> dist/index.html (+ dist/test.html, support files)
 test/              one test file per module; shared helpers: node_env.cjs, serve.cjs, dump_lines.cjs, private.cjs; fixtures and how to run: ../docs/TESTING.md
 scripts/fetch_vendor.sh      recreates vendor/ from npm + the rapidocr wheel
 vendor/            local copies of pdf.js, onnxruntime-web, exceljs, models (tests only; page loads CDNs)

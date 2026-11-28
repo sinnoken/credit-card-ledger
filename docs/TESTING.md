@@ -8,7 +8,7 @@ node test/banks_edge.test.cjs   # 合作金庫補 0、缺結帳日、繳款截�
 node test/logic.test.cjs        # 分類、核對、設定匯入匯出、xlsx／TSV
 node test/payslip.test.cjs      # 薪資單 .eml／貼上內文 → 收入、固定與轉帳
 node test/ocr.test.cjs          # 瀏覽器 OCR（Playwright + Chromium）
-python3 build.py && node test/e2e.test.cjs   # 整頁流程（Playwright）
+bash scripts/py.sh build.py && node test/e2e.test.cjs   # 整頁流程（Playwright）
 node test/pages.test.cjs        # dist/site 以一般網站方式執行（無 claude.ai 功能、瀏覽器下載）
 ```
 
@@ -33,7 +33,7 @@ CI（`.github/workflows/pages.yml`）只跑前四個合成資料的測試。
 | 檔案 | 內容 |
 | --- | --- |
 | `pdf/*.pdf` | 解密後的信用卡帳單，每家銀行一份（BOT、CTBC、FIRST、FUBON、MEGA、TCB、TSB） |
-| `expected.json` | Python 版的參考結果（每份檔案的原始列與最終輸出）；用 `python3 scripts/make_expected.py [convert.py 路徑]` 產生，JS 版必須逐筆一致 |
+| `expected.json` | Python 版的參考結果（每份檔案的原始列與最終輸出）；用 `bash scripts/py.sh scripts/make_expected.py [convert.py 路徑]` 產生，JS 版必須逐筆一致 |
 | `分類參考.xlsx` | 你的活頁簿（「固定」「浮動」「工作表1」），用來學「摘要 → 類型」 |
 | `personal-settings.json` | 在網頁「設定 → 匯出設定 JSON」存下的個人設定，比對 `expected.json` 前先匯入（選用） |
 | `convert_reference.py` | 套用你個人卡名與規則的 Python 版（選用） |

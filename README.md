@@ -28,10 +28,10 @@
 ```bash
 cd web
 bash scripts/fetch_vendor.sh      # 下載 pdf.js、onnxruntime-web、ExcelJS 與 OCR 模型到 vendor/（不進版控）
-python3 build.py                  # 產生 dist/index.html 與要一起發佈的檔案
+bash scripts/py.sh build.py        # 產生 dist/index.html 與要一起發佈的檔案
 ```
 
-`build.py` 產生兩種版本：
+`scripts/py.sh` 會先試 `python3`、不行再用 `python`（Windows 沒有可用的 `python3`）。`build.py` 產生兩種版本：
 
 | 輸出 | 用途 |
 | --- | --- |
