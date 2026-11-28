@@ -28,7 +28,7 @@ CI（`.github/workflows/pages.yml`）只跑前四個合成資料的測試。
 
 ## 私人 fixtures
 
-真實帳單與個人資料不進版控。沒有這些檔案時，相關測試印出 `SKIP (private fixtures not present: …)` 並以成功結束，合成資料的檢查照常執行（判斷在 `web/test/private.cjs`）。要跑完整測試，在 `web/test/fixtures/` 放入：
+真實帳單與個人資料不進版控。沒有這些檔案時，相關測試印出 `SKIP (private fixtures not present: …)` 並以成功結束，合成資料的檢查照常執行（判斷在 `web/test/private.cjs`）。要跑完整測試，自己建立 `web/test/fixtures/`（整個資料夾都在 `.gitignore`，連 `.gitkeep` 也不進版控）並放入：
 
 | 檔案 | 內容 |
 | --- | --- |

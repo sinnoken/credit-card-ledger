@@ -5,8 +5,7 @@
 *.xlsx
 *.xls
 *.xlsm
-web/test/fixtures/*
-!web/test/fixtures/.gitkeep
+web/test/fixtures/
 personal-settings*.json
 cc-settings*.json
 python/decrypted/

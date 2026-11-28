@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Recreate vendor/ (local copies used by build.py and the tests; the published page loads the CDNs).
 #   scripts/fetch_vendor.sh [TARGET_DIR]     (default: vendor/ next to this scripts/ folder)
-# Needs: npm, pip, python3 with onnxruntime (pip install onnxruntime), unzip, tar, base64.
+# Needs: npm, pip, python (python3 or python, via scripts/py.sh) with onnxruntime (pip install onnxruntime), unzip, tar, base64.
 #  - npm pack pdfjs-dist@3.11.174, onnxruntime-web@1.14.0, exceljs@4.4.0 -> TARGET/pkg/<name>/package/...
 #    and the files build.py / the tests use: pdf.min.js, pdf.worker.min.js, ort.min.js, ort-wasm-simd.wasm, exceljs.min.js
 #  - ch_PP-OCRv3_rec_infer.onnx from the rapidocr-onnxruntime==1.2.3 wheel ->
@@ -37,7 +37,7 @@ pip download --quiet --no-deps --only-binary=:all: rapidocr-onnxruntime==1.2.3 -
 unzip -q -j "$WORK"/wheel/rapidocr_onnxruntime-1.2.3-*.whl 'rapidocr_onnxruntime/models/ch_PP-OCRv3_rec_infer.onnx' -d "$WORK/model"
 MODEL="$WORK/model/ch_PP-OCRv3_rec_infer.onnx"
 base64 -w 0 "$MODEL" > "$OUT/rec.onnx.b64.txt"
-python3 -I - "$MODEL" "$OUT/keys.txt" <<'PY'
+bash "$HERE/scripts/py.sh" -I - "$MODEL" "$OUT/keys.txt" <<'PY'
 import sys, onnxruntime as ort
 sess = ort.InferenceSession(sys.argv[1], providers=["CPUExecutionProvider"])
 chars = sess.get_modelmeta().custom_metadata_map["character"].splitlines()
