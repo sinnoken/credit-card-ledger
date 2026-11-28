@@ -1,0 +1,49 @@
+# 測試
+
+在 `web/` 底下執行。
+
+```bash
+node test/banks.test.cjs        # 7 家銀行解析
+node test/banks_edge.test.cjs   # 合作金庫補 0、缺結帳日、繳款截止日等邊界情況（合成資料）
+node test/logic.test.cjs        # 分類、核對、設定匯入匯出、xlsx／TSV
+node test/payslip.test.cjs      # 薪資單 .eml／貼上內文 → 收入、固定與轉帳
+node test/ocr.test.cjs          # 瀏覽器 OCR（Playwright + Chromium）
+python3 build.py && node test/e2e.test.cjs   # 整頁流程（Playwright）
+node test/pages.test.cjs        # dist/site 以一般網站方式執行（無 claude.ai 功能、瀏覽器下載）
+```
+
+CI（`.github/workflows/pages.yml`）只跑前四個合成資料的測試。
+
+## 各測試驗什麼
+
+| 測試 | 驗收 |
+| --- | --- |
+| `banks` | 7 家都偵測得到；結帳日、上期、本期金額與每列的日期、入帳日、金額、末四碼和 Python 版一致；非 OCR 銀行的摘要也一致；OCR 銀行標記的 OCR 列與 Python 版一致 |
+| `banks_edge` | 合成資料的邊界情況；真實帳單的繳款截止日對照 `expected_due.json` |
+| `logic` | 用 `expected.json` 的原始列（加上從 `分類參考.xlsx` 學到的分類）跑 `process()`，輸出與 `expected.json` 的 `output` 逐筆一致；xlsx 可用 ExcelJS 讀回 |
+| `payslip` | 合成的代碼式、HTML、一般格式薪資單與 MIME 解碼；合成活頁簿的「轉帳」學習；真實 `.eml` 核對不出警告，搭配 `帳本.xlsx` 時分類與工作表正確 |
+| `ocr` | 中信、合庫的說明欄辨識後，與 Python 版相同或相似度 ≥ 0.8 |
+| `e2e` | 放入所有 PDF，筆數與 `expected.json` 相同、每份帳單核對通過、能匯出 xlsx（模擬 `downloads`） |
+| `pages` | 建置出的網站在一般瀏覽器可用 |
+
+## 私人 fixtures
+
+真實帳單與個人資料不進版控。沒有這些檔案時，相關測試印出 `SKIP (private fixtures not present: …)` 並以成功結束，合成資料的檢查照常執行（判斷在 `web/test/private.cjs`）。要跑完整測試，在 `web/test/fixtures/` 放入：
+
+| 檔案 | 內容 |
+| --- | --- |
+| `pdf/*.pdf` | 解密後的信用卡帳單，每家銀行一份（BOT、CTBC、FIRST、FUBON、MEGA、TCB、TSB） |
+| `expected.json` | Python 版的參考結果（每份檔案的原始列與最終輸出）；用 `python3 scripts/make_expected.py [convert.py 路徑]` 產生，JS 版必須逐筆一致 |
+| `分類參考.xlsx` | 你的活頁簿（「固定」「浮動」「工作表1」），用來學「摘要 → 類型」 |
+| `personal-settings.json` | 在網頁「設定 → 匯出設定 JSON」存下的個人設定，比對 `expected.json` 前先匯入（選用） |
+| `convert_reference.py` | 套用你個人卡名與規則的 Python 版（選用） |
+| `薪給/*.eml` | 你的薪資單信件（選用；搭配 `帳本.xlsx` 會再檢查分類） |
+| `帳本.xlsx` | 含「收入」「轉帳」工作表的活頁簿，給薪資單測試用（選用） |
+| `expected_due.json` | 各帳單的繳款截止日，照紙本手填，例如 `{"TSB.pdf": "2026-11-02", "FUBON.pdf": null}`（`null` 是無需繳款；選用） |
+| `銀行對帳單/*.pdf` | 存款對帳單歸檔（沒有測試讀它） |
+
+`web/test/out/` 是 e2e 的截圖，內容含帳單明細，同樣不進版控。
+
+## 進版控的範本
+
+`web/test/samples/薪資單範例.txt` 是虛構的薪資單文字：`payslip.test` 用它當輸入，也可以貼進網頁的「貼上薪資單內文」試用。範本只放虛構資料。

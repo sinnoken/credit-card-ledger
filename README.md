@@ -51,31 +51,7 @@ python3 build.py                  # 產生 dist/index.html 與要一起發佈的
 
 ## 測試
 
-```bash
-cd web
-node test/banks.test.cjs        # 7 家銀行解析
-node test/banks_edge.test.cjs   # 合作金庫補 0、缺結帳日、繳款截止日等邊界情況（合成資料）
-node test/logic.test.cjs        # 分類、核對、設定匯入匯出、xlsx／TSV
-node test/payslip.test.cjs      # 薪資單 .eml／貼上內文 → 收入、固定與轉帳（合成資料）
-node test/ocr.test.cjs          # 瀏覽器 OCR（Playwright + Chromium）
-python3 build.py && node test/e2e.test.cjs   # 整頁流程（Playwright）
-node test/pages.test.cjs        # dist/site 以一般網站方式執行（無 claude.ai 功能、瀏覽器下載）
-```
-
-真實帳單不會放進版控。沒有私人測試資料時，相關測試會顯示 `SKIP` 並以成功結束，其餘用合成資料的測試照常執行。要用自己的帳單跑完整測試，請在 `web/test/fixtures/` 放入：
-
-| 檔案 | 內容 |
-| --- | --- |
-| `pdf/*.pdf` | 解密後的帳單 |
-| `分類參考.xlsx` | 你的活頁簿（「固定」「浮動」「工作表1」） |
-| `personal-settings.json` | 你在網頁「設定 → 匯出設定 JSON」存下的個人設定（選用） |
-| `convert_reference.py` | 套用你個人卡名與規則的 Python 版（選用） |
-| `薪給/*.eml` | 你的薪資單信件（選用；搭配 `帳本.xlsx` 會再檢查分類） |
-| `銀行對帳單/*.pdf` | 存款對帳單歸檔（選用；目前沒有測試使用） |
-| `帳本.xlsx` | 含「收入」「轉帳」工作表的活頁簿，給薪資單測試用（選用） |
-| `expected_due.json` | 各帳單的繳款截止日，照紙本手填，例如 `{"TSB.pdf": "2026-11-02", "FUBON.pdf": null}`（`null` 是無需繳款；選用） |
-
-然後用 `python3 scripts/make_expected.py` 產生 `expected.json`（Python 版的參考結果），JS 版必須逐筆一致。
+指令、各測試驗收項目與私人測試資料的放法見 [docs/TESTING.md](docs/TESTING.md)。真實帳單不會放進版控；沒有私人資料時相關測試顯示 `SKIP` 並以成功結束。
 
 ## Python 版
 
@@ -130,7 +106,10 @@ node test/pages.test.cjs        # dist/site 以一般網站方式執行（無 cl
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)：架構、資料流、正確性設計
 - [docs/BANKS.md](docs/BANKS.md)：各銀行帳單格式與解析要點
-- [web/SPEC.md](web/SPEC.md)：各模組的介面約定
+- [docs/SPEC.md](docs/SPEC.md)：各模組的介面約定
+- [docs/TESTING.md](docs/TESTING.md)：測試與私人 fixtures
+
+完整索引見 [docs/README.md](docs/README.md)。
 
 ## 第三方元件
 
