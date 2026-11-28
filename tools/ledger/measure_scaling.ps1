@@ -1,4 +1,4 @@
-param([string]$WorkDir = (Get-Location).Path, [string]$Source = 'baseline.xlsm', [string]$Sizes = '1000,10000', [string]$Out = 'results.txt', [switch]$Concentrate, [switch]$Quick)
+param([string]$WorkDir = (Get-Location).Path, [string]$Source = 'baseline.xlsm', [string]$Sizes = '1000,10000', [string]$Out = 'results.txt', [switch]$Concentrate, [switch]$Quick, [string]$RegionsFile = '')
 $ErrorActionPreference = 'Stop'
 # -File passes 1000,10000 as one string (and an int[] cast would read it as 100010000), so split it here
 $SizeList = @($Sizes -split ',' | ForEach-Object { [int]$_ })
@@ -59,6 +59,16 @@ try {
     $sw.Restart(); $xl.CalculateFull(); $full = $sw.Elapsed.TotalSeconds
     $sw.Restart(); $xl.Calculate(); $again = $sw.Elapsed.TotalSeconds
     Log ("N={0} spend1={0} | CalculateFull_s={1:N2} Calculate_again_s={2:N2}  R1..R5={3}" -f $n, $full, $again, ((1..5 | ForEach-Object { $p.Cells($_,18).Value2 }) -join ','))
+    if ($RegionsFile) {   # time MonthlyReport formula families (JSON: [{id,count,first,last,sig,cells[]}]): each cell is dirtied and calculated alone, times are summed
+      $mr = $wb.Sheets('MonthlyReport'); $tot = 0.0
+      foreach ($fam in (Get-Content $RegionsFile -Raw -Encoding UTF8 | ConvertFrom-Json)) {
+        $sum = 0.0
+        foreach ($addr in $fam.cells) { $cell = $mr.Range($addr); $cell.Dirty(); $sw.Restart(); $cell.Calculate(); $sum += $sw.Elapsed.TotalSeconds }
+        $tot += $sum
+        Log ("   family {0,3} cells={1,4} {2}..{3} sum_s={4:N2} avg_ms={5:N1}  {6}" -f $fam.id, $fam.count, $fam.first, $fam.last, $sum, (1000 * $sum / $fam.count), $fam.sig)
+      }
+      Log ("   families total (single-cell sum, not wall time) sum_s={0:N2}" -f $tot)
+    }
     if (-not $Quick) {   # -Quick: skip the per-sheet and single-cell probes, keep the full calculation and the editing scenarios
     foreach ($name in 'Parameter','YearReport','MonthlyReport','Credits','Bank','Calendar') {
       $ws = $wb.Sheets($name)
