@@ -163,6 +163,12 @@ async function tcbFixtureCases() {
     eq([st.closing, st.due, st.prev, st.cur, amounts(st), st.warn], ['2026-11-01', '2026-11-15', 315, 315, [-315, 102, 105, 111, -3], undefined],
       'tcb 本期應繳 line with stray digits in 說明 is still the 本期 total');
     ok(amounts(st).reduce((a, b) => a + b, 0) === st.cur - st.prev, 'tcb stray-digit statement: rows add up to 本期 - 上期');
+    // a month without transactions: only the two total lines before the END rule (the last with stray digits too)
+    const quiet = { swapped: true, text: '', pages: [read.pages[0], { num: 2, width: 595, height: 842, glyphZeros: true, items: [
+      num('315', 331, 118), stray('5', 164, 131), stray('6', 182, 131), num('315', 331, 131),
+      { s: '-'.repeat(60), x: 40, x1: 562, w: 522, y: 150, h: 9 }] }] };
+    const q = CC.banks.byId('tcb').parse(quiet);
+    eq([q.prev, q.cur, amounts(q), q.warn], [315, 315, [], undefined], 'tcb month without transactions, total line with stray digits');
   }
 
   /* ---------- 台北富邦: first-match closing / totals, missing closing ---------- */
