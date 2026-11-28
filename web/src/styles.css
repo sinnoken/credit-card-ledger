@@ -115,8 +115,18 @@ kbd {
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
   padding-block: 8px 40px;
 }
-.step { scroll-margin-top: calc(76px + env(safe-area-inset-top, 0px)); display: grid; gap: 16px; padding-block: 28px; border-bottom: 3px double var(--rule-strong); min-width: 0; }
-.step-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.step { scroll-margin-top: calc(76px + env(safe-area-inset-top, 0px)); display: grid; gap: 12px; padding-block: 20px; border-bottom: 3px double var(--rule-strong); min-width: 0; }
+.step-head { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; }
+.step-body { display: grid; gap: 14px; min-width: 0; }
+.step-body[hidden] { display: none; }
+/* a step with nothing to ask of the user folds to its header line (CC.fold) */
+.step[data-folded="1"] { gap: 0; padding-block: 8px; border-bottom: 1px solid var(--rule); }
+.step[data-folded="1"] .step-n { font-size: 18px; }
+.step[data-folded="1"] .step-head h2 { font-size: 16px; }
+.fold { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; padding: 2px 6px; border-radius: var(--r); }
+.fold::before { content: "▾"; display: inline-block; margin-right: 4px; transition: transform .15s; }
+.step[data-folded="1"] .fold::before { transform: rotate(-90deg); }
+.fold:hover { color: var(--accent); }
 .step-n { font: 600 28px/1 var(--f-mono); color: var(--accent); min-width: 1.2ch; }
 .step-head h2 { font: 700 22px/1.2 var(--f-display); letter-spacing: .03em; }
 .step-status { margin-left: auto; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
@@ -211,6 +221,7 @@ kbd {
 
 /* ---------- step 2 ---------- */
 .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 13px; }
+.legend .keys { margin-left: auto; }
 .lg { display: inline-flex; align-items: center; gap: 6px; }
 .lg::before { content: ""; width: 14px; height: 14px; border: 1px solid var(--rule-strong); }
 .lg-guess::before { background: var(--guess-bg); }

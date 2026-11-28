@@ -5,7 +5,7 @@ const assert = require('assert');
 
 globalThis.pdfjsLib = globalThis.pdfjsLib || {}; // not needed here; skips pdf.js load in node_env
 globalThis.ExcelJS = require(path.join(__dirname, '../vendor/exceljs.min.js'));
-const CC = require('./node_env.cjs')(['core.js', 'settings.js', 'classify.js', 'export.js']);
+const CC = require('./node_env.cjs')(['core.js', 'settings.js', 'classify.js', 'export.js', 'fold.js']);
 
 const { FIX, need } = require('./private.cjs');
 // Private fixtures (gitignored): the Python reference output, the owner's workbook and settings JSON.
@@ -596,6 +596,28 @@ const toAB = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
       }
     });
   }
+
+  await t('fold: a step folds only when it has nothing to ask of the user', () => {
+    const F = CC.fold;
+    assert.deepStrictEqual(F.auto({ files: 0, problems: 0, running: false, rows: 0, pending: 0 }), [false, true, true]); // empty page: only the drop zone is open
+    const ok = { files: 7, problems: 0, running: false, rows: 80, pending: 0 };
+    assert.deepStrictEqual(F.auto(ok), [true, true, false]);                                   // all passed and confirmed: only export stays open
+    assert.deepStrictEqual(F.auto({ ...ok, pending: 3 }), [true, false, false]);               // rows to confirm keep step 2 open
+    assert.deepStrictEqual(F.auto({ ...ok, problems: 1, pending: 3 }), [false, false, false]); // a failed or doubtful file keeps step 1 open
+    assert.deepStrictEqual(F.auto({ ...ok, running: true }), [false, false, false]);           // still reading: nothing folds
+    assert.deepStrictEqual(F.auto({ files: 2, problems: 0, running: true, rows: 0, pending: 0 }), [false, true, true]); // reading, no rows yet
+  });
+  await t('fold: a manual choice holds until the automatic state of that step changes', () => {
+    const F = CC.fold;
+    let r = F.resolve([true, true, false], [false, null, null], [true, true, false]);          // the user opened step 1
+    assert.deepStrictEqual(r.fold, [false, true, false]); assert.deepStrictEqual(r.manual, [false, null, null]);
+    r = F.resolve([true, true, false], r.manual, [true, true, false]);                         // nothing changed: the choice stays
+    assert.deepStrictEqual(r.fold, [false, true, false]);
+    r = F.resolve([false, true, false], r.manual, [true, true, false]);                        // step 1 got a problem: back to automatic
+    assert.deepStrictEqual(r.fold, [false, true, false]); assert.deepStrictEqual(r.manual, [null, null, null]);
+    r = F.resolve([true, true, false], [true, null, null], null);                              // no history: a stored choice is not trusted
+    assert.deepStrictEqual(r.fold, [true, true, false]); assert.deepStrictEqual(r.manual, [null, null, null]);
+  });
 
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

@@ -38,6 +38,8 @@
     modelP: null,
     ocrMsg: "",
     dirtyTable: false,
+    fold: [null, null, null], // the user's open/close choice per step (null = automatic, see CC.fold)
+    foldAuto: null,           // the automatic state that choice was made against
   };
   CC.app = { state: S };
   let seq = 0;
@@ -469,6 +471,8 @@
     $("#count-total").textContent = fixed + flo + inc + bank; $("#count-fixed").textContent = fixed; $("#count-float").textContent = flo;
     $("#count-income").textContent = inc; $("#count-income-wrap").hidden = !inc;
     $("#count-bank").textContent = bank; $("#count-bank-wrap").hidden = !bank;
+    const pend = S.rows.filter(isPending).length;
+    $("#review-flag").textContent = !has ? "" : pend ? ` · 待確認 ${pend}` : " · 已全部確認";
     $("#review-empty").hidden = has || S.files.some((f) => f.status === "ok" || f.status === "bad");
     $("#review-bar").hidden = !has;
     const doneEmpty = has && S.filter === "pending" && v.length === 0;
@@ -679,6 +683,33 @@
       li.classList.toggle("done", st[i]); li.classList.toggle("current", cur === i + 1);
       li.querySelector("button").setAttribute("aria-current", cur === i + 1 ? "step" : "false");
     });
+    applyFold();
+  }
+
+  /** A step with nothing to ask of the user folds to its header line (CC.fold); the user can still open or close it. */
+  function applyFold() {
+    const running = S.busy || S.files.some((f) => !DONE.has(f.status));
+    const auto = CC.fold.auto({
+      files: S.files.length, running, rows: S.rows.length,
+      problems: S.files.filter((f) => DONE.has(f.status) && !fileOk(f)).length,
+      pending: S.rows.filter(isPending).length,
+    });
+    const r = CC.fold.resolve(auto, S.fold, S.foldAuto);
+    S.fold = r.manual; S.foldAuto = auto;
+    r.fold.forEach((folded, i) => {
+      const n = i + 1, sec = doc.getElementById("s" + n), btn = sec.querySelector(".fold"), body = doc.getElementById("s" + n + "-body");
+      // a step that folds while the keyboard is inside it (the last row confirmed with Enter, a password accepted) would
+      // drop the focus to the page: hand it to the step's own button first
+      if (folded && !body.hidden && body.contains(doc.activeElement)) btn.focus();
+      sec.dataset.folded = folded ? "1" : "0"; body.hidden = folded;
+      btn.textContent = folded ? "展開" : "收合"; // the label names the action; no aria-expanded, it would contradict it
+    });
+    $("#btn-add").hidden = !r.fold[0];
+  }
+  function toggleFold(n, open) {
+    const body = doc.getElementById("s" + n + "-body");
+    S.fold[n - 1] = open === undefined ? !body.hidden : !open; // body.hidden = folded now; toggling folds an open step
+    applyFold();
   }
 
   /* ------------------------------ settings drawer ------------------------------ */
@@ -835,8 +866,12 @@
       saveSettings(); rebuildAll();
     });
 
+    doc.querySelectorAll("[data-fold]").forEach((b) => b.addEventListener("click", () => toggleFold(+b.dataset.fold)));
+    $("#btn-add").addEventListener("click", () => $("#file-input").click());
+
     doc.querySelectorAll("[data-goto]").forEach((b) => b.addEventListener("click", () => {
       const sec = doc.getElementById(b.dataset.goto);
+      toggleFold(+b.dataset.goto.slice(1), true); // going to a step that folded itself opens it
       const reduce = g.matchMedia && g.matchMedia("(prefers-reduced-motion: reduce)").matches;
       sec.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
     }));

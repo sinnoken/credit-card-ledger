@@ -13,6 +13,7 @@ src/settings.js    — CC.settings
 src/classify.js    — CC.classify, CC.reconcile
 src/payslip.js     — CC.payslip (payslip e-mails / pasted text; loads after classify.js)
 src/export.js      — CC.exporter
+src/fold.js        — CC.fold (which step bodies fold away by themselves; pure)
 src/app.js         — UI controller
 src/template.html  — page markup (placeholders /*__CSS__*/ and /*__JS__*/)
 src/styles.css     — page styles
@@ -150,6 +151,9 @@ Sort: header `<button data-sort=date|type|desc|card|inst|amt|sheet|src>` cycles 
   sorted(list) is stable (ties keep file order), Intl.Collator('zh-Hant', {numeric:true}) for text, numeric for amt; visibleRows() =
   sorted(filter), so ↑↓ and nextPendingAfter (Enter) follow the screen; th gets aria-sort ascending|descending|none; not persisted;
   ignored while editing; Enter on a header only sorts.
+Each step has a header line (number, title, summary) and a body. A step whose body has nothing to ask of the user folds to its header
+by itself (CC.fold.auto: nothing to show yet, or finished without a problem); a problem or running work keeps it open. 收合／展開 overrides it
+until that step's automatic state changes (CC.fold.resolve); the 步驟 links in the page header open the step they go to; folded step 1 shows 加入檔案.
 Copy message names the target sheet with CC.settings.sheetLabel (「固定（Spend2）」). Drawer group 從帳本學分類 = importWorkbook.
 Export: 存成 Excel (downloads capability), 複製固定 / 複製浮動 / 複製繳費 / 複製收入 / 複製轉帳 (TSV to clipboard), gate when any statement not ok.
 

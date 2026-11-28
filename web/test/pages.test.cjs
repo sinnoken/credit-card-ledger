@@ -26,7 +26,8 @@ const payload = (f, mimeType) => ({ name: path.basename(f), mimeType, buffer: fs
 
   ok(await page.evaluate(() => document.compatMode) === 'CSS1Compat', 'standards mode (doctype present)');
   ok(await page.evaluate(() => typeof window.claude) === 'undefined', 'no window.claude on a plain host');
-  ok(!(await page.isHidden('#btn-xlsx')), '存成 Excel visible without the downloads capability');
+  // not hidden by the capability check (its step may be folded until there are rows, so test the attribute, not visibility)
+  ok(await page.evaluate(() => document.getElementById('btn-xlsx').hidden) === false, '存成 Excel not hidden without the downloads capability');
 
   if (need(['pdf'], 'pages.test statements')) {
     const pdfs = fs.readdirSync(path.join(FIX, 'pdf')).filter((f) => f.endsWith('.pdf')).map((f) => path.join(FIX, 'pdf', f));
@@ -48,6 +49,12 @@ const payload = (f, mimeType) => ({ name: path.basename(f), mimeType, buffer: fs
     const size = fs.statSync(file).size;
     ok(/\.xlsx$/.test(dl.suggestedFilename()) && size > 5000, `browser download ${dl.suggestedFilename()} (${size} bytes)`);
     fs.unlinkSync(file);
+
+    // a step that folds while the keyboard is inside it hands the focus to its own button (not to the page)
+    await page.focus('#review-wrap');
+    await page.evaluate(() => { CC.app.state.rows.forEach((r) => { r.confirmed = true; }); document.querySelectorAll('#filter button')[1].click(); });
+    ok(await page.evaluate(() => document.getElementById('s2').dataset.folded) === '1', 'step 2 folds once nothing is left to confirm');
+    ok(await page.evaluate(() => document.activeElement.matches('#s2 .fold')), 'the folding step 2 leaves the focus on its own button');
   }
   ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close(); srv.close();
