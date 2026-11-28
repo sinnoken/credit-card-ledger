@@ -22,7 +22,7 @@ CI（`.github/workflows/pages.yml`）只跑前四個合成資料的測試。
 | --- | --- |
 | `banks` | 7 家都偵測得到；結帳日、上期、本期金額與每列的日期、入帳日、金額、末四碼和 Python 版一致；非 OCR 銀行的摘要也一致；OCR 銀行標記的 OCR 列與 Python 版一致 |
 | `banks_edge` | 合成資料的邊界情況；真實帳單的繳款截止日對照 `expected_due.json` |
-| `logic` | 用 `expected.json` 的原始列（加上從 `分類參考.xlsx` 學到的分類）跑 `process()`，輸出與 `expected.json` 的 `output` 逐筆一致；xlsx 可用 ExcelJS 讀回 |
+| `logic` | 用 `expected.json` 的原始列（加上從 `分類參考.xlsx` 學到的分類）跑 `process()`，輸出與 `expected.json` 的 `output` 逐筆一致；xlsx 可用 ExcelJS 讀回；有 `帳本.xlsx` 時，複製固定／浮動／收入／轉帳的欄位與帳本表頭（第 1 列）逐欄相同 |
 | `payslip` | 合成的代碼式、HTML、一般格式薪資單與 MIME 解碼；合成活頁簿的「轉帳」學習；真實 `.eml` 核對不出警告，搭配 `帳本.xlsx` 時分類與工作表正確 |
 | `ocr` | 中信、合庫的說明欄辨識後，與 Python 版相同或相似度 ≥ 0.8 |
 | `e2e` | 放入所有 PDF，筆數與 `expected.json` 相同、每份帳單核對通過、能匯出 xlsx（模擬 `downloads`） |

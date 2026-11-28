@@ -581,6 +581,22 @@ const toAB = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
     delete globalThis.claude;
   });
 
+  // Paste layout: the copy buttons' columns must equal the owner's ledger sheet headers (row 1), in order.
+  if (need(['帳本.xlsx'], 'logic.test: copy columns vs the ledger sheet headers')) {
+    await t('複製 columns match the headers of 固定/浮動/收入/轉帳 in 帳本.xlsx', async () => {
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load(toAB(fs.readFileSync(path.join(FIX, '帳本.xlsx'))));
+      const E = CC.exporter;
+      const want = { Spend2: E.HEAD, Spend1: E.HEAD, Incomes: E.INCOME_HEAD, Bank: E.BANK_HEAD };
+      for (const [sheet, head] of Object.entries(want)) {
+        const ws = wb.getWorksheet(sheet);
+        assert.ok(ws, '帳本.xlsx has no ' + sheet);
+        const got = head.map((_, i) => String(ws.getRow(1).getCell(i + 1).text).trim());
+        assert.deepStrictEqual(got, head, sheet);
+      }
+    });
+  }
+
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })();
