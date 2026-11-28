@@ -135,6 +135,36 @@ async function tcbFixtureCases() {
   let st;
   if (need(['expected.json', 'pdf/TCB.pdf'], 'banks_edge: 合作金庫 cases built from the real TCB.pdf')) await tcbFixtureCases();
 
+  /* ---------- 合作金庫: 本期應繳 line whose 說明 holds stray digits ----------
+   * Regression: the closing total line reads '…5…6… 315' in the text layer. The two stray digits survive the
+   * digit filter, the line had three segments and was no longer taken as a total, so 本期應繳 became the
+   * 消費小計 above it (318) and the statement was off by 3. Synthetic page; amounts end at x=331. */
+  {
+    const num = (s, x1, y) => ({ s, x: x1 - 4.4 * s.length, x1, w: 4.4 * s.length, y, h: 9 });
+    const dt = (s, x, y) => ({ s, x, x1: x + 41, w: 41, y, h: 9 });
+    const stray = (s, x, y) => ({ s, x, x1: x + 9, w: 9, y, h: 9 });
+    const card = (y) => ({ s: '1102', x: 353, x1: 371, w: 18, y, h: 9 });
+    const page1 = [dt('115/11/01', 59, 250), { s: '115?11?15?', x: 134, x1: 199, w: 65, y: 250, h: 9 }];
+    const page2 = [
+      num('315', 331, 118),                                                              // 前期應繳
+      dt('115/10/16', 40, 131), dt('115/10/16', 92, 131), num('-315', 331, 131),         // 繳款
+      dt('115/10/06', 40, 144), dt('115/10/08', 92, 144), num('102', 331, 144), card(144),
+      dt('115/10/17', 40, 156), dt('115/10/20', 92, 156), num('105', 331, 156), card(156),
+      dt('115/10/29', 40, 168), dt('115/10/31', 92, 168), num('111', 331, 168), card(168),
+      num('318', 331, 181),                                                              // 消費小計
+      dt('115/11/01', 40, 194), dt('115/11/01', 92, 194), stray('1', 146, 194), stray('23', 164, 194), num('-3', 331, 194), // 1% 回饋
+      stray('5', 164, 207), stray('6', 182, 207), num('315', 331, 207),                  // 本期應繳, stray digits in 說明
+      { s: '-'.repeat(60), x: 40, x1: 562, w: 522, y: 220, h: 9 },                         // END rule
+    ];
+    const read = { swapped: true, text: '', pages: [
+      { num: 1, width: 595, height: 842, glyphZeros: true, items: page1 },
+      { num: 2, width: 595, height: 842, glyphZeros: true, items: page2 }] };
+    const st = CC.banks.byId('tcb').parse(read);
+    eq([st.closing, st.due, st.prev, st.cur, amounts(st), st.warn], ['2026-11-01', '2026-11-15', 315, 315, [-315, 102, 105, 111, -3], undefined],
+      'tcb 本期應繳 line with stray digits in 說明 is still the 本期 total');
+    ok(amounts(st).reduce((a, b) => a + b, 0) === st.cur - st.prev, 'tcb stray-digit statement: rows add up to 本期 - 上期');
+  }
+
   /* ---------- 台北富邦: first-match closing / totals, missing closing ---------- */
   const fubon = CC.banks.byId('fubon');
   const fubonPage1 = () => [

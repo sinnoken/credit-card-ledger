@@ -267,7 +267,11 @@
           cand.push(row(d1, d2, "", U.toNum(amt[0].t), card.length ? "J" + card[0].t : "",
             { page: pg.num, y: L.y, x0: 140, x1: 300 }));
           pgEdges.push(amt[0].x1);
-        } else if (amt.length && L.segs.length === 1) { totals.push(U.toNum(amt[0].t)); pgEdges.push(amt[0].x1); }
+        } else if (amt.length && !d1 && !d2 && L.segs.filter((s) => s.x0 >= 290).length === 1) {
+          // a total line: nothing but the amount right of the 說明 column. Stray digits that the filter keeps
+          // from the 說明 text (left of x=290) must not turn it into a non-total line.
+          totals.push(U.toNum(amt[0].t)); pgEdges.push(amt[0].x1);
+        }
       }
       if (cand.length && totals.length) {
         r.prev = totals[0]; r.cur = totals[totals.length - 1];
