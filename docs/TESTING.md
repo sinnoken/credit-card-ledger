@@ -14,6 +14,8 @@ node test/pages.test.cjs        # dist/site 以一般網站方式執行（無 cl
 
 CI（`.github/workflows/pages.yml`）只跑前四個合成資料的測試。
 
+`ocr`、`e2e`、`pages` 需要 Playwright 與 Chromium（`npm i -g playwright`、`npx playwright install chromium`）。套件裝在全域時，先設 `NODE_PATH="$(npm root -g)"`，測試裡的 `require('playwright')` 才找得到。
+
 ## 各測試驗什麼
 
 | 測試 | 驗收 |
