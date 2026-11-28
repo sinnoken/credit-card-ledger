@@ -41,7 +41,7 @@ CI（`.github/workflows/pages.yml`）只跑前四個合成資料的測試。
 | `convert_reference.py` | 套用你個人卡名與規則的 Python 版（選用） |
 | `薪給/*.eml` | 你的薪資單信件（選用；搭配 `帳本.xlsx` 會再檢查分類） |
 | `帳本.xlsx` | 含「收入」「轉帳」工作表的活頁簿，給薪資單測試用（選用） |
-| `2026 SavingBook v3.5a 優化版空白 v8.xlsm` | 實際使用的帳本格式（空白版），工作表 `Spend1`／`Spend2`／`Incomes`／`Bank` 對應程式的浮動／固定／收入／轉帳；欄位依它定義，目前沒有測試讀它 |
+| `2026 SavingBook v3.5a 優化版空白 v8.xlsm` | 實際使用的帳本格式（空白版），工作表 `Spend1`／`Spend2`／`Incomes`／`Bank` 對應程式的浮動／固定／收入／轉帳；欄位依它定義，目前沒有測試讀它；改動與效能紀錄見 [LEDGER.md](LEDGER.md)，改過的版本放旁邊（檔名加 `-rc1`） |
 | `expected_due.json` | 各帳單的繳款截止日，照紙本手填，例如 `{"TSB.pdf": "2026-11-02", "FUBON.pdf": null}`（`null` 是無需繳款；選用） |
 | `銀行對帳單/*.pdf` | 存款對帳單歸檔（沒有測試讀它） |
 
