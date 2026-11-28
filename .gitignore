@@ -4,6 +4,7 @@
 *.eml
 *.xlsx
 *.xls
+*.xlsm
 web/test/fixtures/*
 !web/test/fixtures/.gitkeep
 personal-settings*.json
