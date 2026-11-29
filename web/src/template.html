@@ -157,10 +157,16 @@
           <p class="hint" id="export-hint">Excel 檔含「固定」「浮動」「核對結果」「繳費」四張工作表。複製的內容含標題列，可直接貼到活頁簿。</p>
           <details class="bal" id="bal-box" hidden>
             <summary id="bal-title">帳戶餘額</summary>
-            <div class="bal-wrap"><table class="accts">
+            <div class="filter bal-view" id="bal-view" role="group" aria-label="帳戶餘額的檢視"><button type="button" data-balview="acct" aria-pressed="true">照帳戶</button><button type="button" data-balview="bank" aria-pressed="false">照銀行彙整</button></div>
+            <div class="bal-wrap" id="bal-acct"><table class="accts">
               <thead id="bal-head"><tr><th scope="col"><button type="button" class="sort" data-bsort="bank">銀行</button></th><th scope="col"><button type="button" class="sort" data-bsort="account">帳戶</button></th><th scope="col"><button type="button" class="sort" data-bsort="ccy">幣別</button></th><th scope="col"><button type="button" class="sort" data-bsort="opening">月初</button></th><th scope="col"><button type="button" class="sort" data-bsort="in">存入</button></th><th scope="col"><button type="button" class="sort" data-bsort="out">支出</button></th><th scope="col"><button type="button" class="sort" data-bsort="closing">月底</button></th><th scope="col"><button type="button" class="sort" data-bsort="status">核對</button></th></tr></thead>
               <tbody id="bal-body"></tbody>
             </table></div>
+            <div class="bal-wrap" id="bal-bank" hidden><table class="accts">
+              <thead id="sum-head"><tr><th scope="col"><button type="button" class="sort" data-ssort="bank">銀行</button></th><th scope="col"><button type="button" class="sort" data-ssort="accounts">帳戶數</button></th><th scope="col"><button type="button" class="sort" data-ssort="twd">台幣</button></th><th scope="col">外幣（原幣）</th><th scope="col"><button type="button" class="sort" data-ssort="fxTwd">外幣折台幣</button></th><th scope="col"><button type="button" class="sort" data-ssort="total">合計（台幣）</button></th><th scope="col"><button type="button" class="sort" data-ssort="bad">核對</button></th></tr></thead>
+              <tbody id="sum-body"></tbody><tfoot id="sum-foot"></tfoot>
+            </table>
+            <p class="hint" id="sum-rates"></p></div>
           </details>
           <p class="note" id="export-msg" role="status" hidden></p>
           <div class="tsv" id="tsv-box" hidden>

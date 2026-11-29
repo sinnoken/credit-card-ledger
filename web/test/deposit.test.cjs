@@ -186,6 +186,36 @@ const st = { bank: 'xbk', closing: '2026-10-31', accounts: [twd, usd, only] };
       assert.ok(D.DEFAULT_RATES[c] > 0, 'a default for every currency of the 富邦 table: ' + c);
   });
 
+  await t('bankRows: per bank, TWD plus each foreign currency at its rate; a currency without a rate is missing, never added', () => {
+    const L = (bankId, ccy, closing, status = 'ok') => ({ bank: bankId === 'a' ? '甲銀行' : '乙銀行', bankId, ccy, closing, status });
+    const lines = [L('a', 'TWD', 1000), L('a', 'USD', 10.5), L('a', 'USD', 4.5, 'bad'), L('a', 'TWD', 500.5), L('b', 'ZAR', 100), L('b', '外幣', 7), L('b', 'TWD', null, 'balance')];
+    const rates = D.rates(['USD', 'ZAR', '外幣'], [], { rates: { USD: 30 } });
+    const [a, b] = D.bankRows(lines, rates);
+    assert.deepStrictEqual([a.bank, a.accounts, a.bad, a.twd, a.fxTwd, a.total, a.missing], ['甲銀行', 4, 1, 1500.5, 450, 1950.5, []]);
+    assert.deepStrictEqual(a.fx, [{ ccy: 'USD', amount: 15, rate: 30, src: 'settings', twd: 450 }]);
+    assert.deepStrictEqual([b.accounts, b.twd, b.fxTwd, b.total, b.missing], [3, 0, 170, 170, ['外幣']]);  // ZAR at the default 1.7; 外幣 has no rate
+    assert.deepStrictEqual(b.fx.map((x) => [x.ccy, x.amount, x.twd]), [['ZAR', 100, 170], ['外幣', 7, null]]);
+    const all = D.bankTotal([a, b]);
+    assert.deepStrictEqual([all.accounts, all.bad, all.twd, all.fxTwd, all.total, all.missing], [7, 1, 1500.5, 620, 2120.5, ['外幣']]);
+  });
+
+  await t('export 銀行彙整: TSV and sheet, one line per bank, 總計 last, the rate and its source on every line', async () => {
+    const L = (bankId, ccy, closing, status = 'ok') => ({ bank: bankId === 'a' ? '甲銀行' : '乙銀行', bankId, ccy, closing, status });
+    const fubon = { name: 'f.pdf', bank: { id: 'fubon', name: '台北富邦' }, st: { closing: '2026-10-31', accounts: [], rates: { USD: 30 } } };
+    const rows = D.bankRows([L('a', 'TWD', 1000), L('a', 'USD', 15, 'bad'), L('b', '外幣', 7)], D.rates(['USD', '外幣'], [fubon], {}));
+    const sums = { rows, total: D.bankTotal(rows) };
+    const tsv = E.bankSumTSV(sums).split('\n').map((l) => l.split('\t'));
+    assert.deepStrictEqual(tsv[0], E.SUM_HEAD);
+    assert.deepStrictEqual(tsv[1], ['甲銀行', '2', '1000', 'USD 15', '450', '1450', '1', 'USD 30（台北富邦 2026-10 月底買匯）']);
+    assert.deepStrictEqual(tsv[2], ['乙銀行', '1', '0', '外幣 7', '0', '0', '', '外幣 —（缺匯率）；外幣 缺匯率，沒算進合計']);
+    assert.deepStrictEqual(tsv[3], ['總計', '3', '1000', '', '450', '1450', '1', '外幣 缺匯率，沒算進合計']);
+    const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await E.toXlsx([], [], [], sums));
+    const ws = wb.getWorksheet(E.SUM_SHEET);
+    assert.deepStrictEqual([ws.getRow(2).getCell(1).value, ws.getRow(2).getCell(6).value, ws.getRow(4).getCell(1).value, ws.getRow(4).getCell(6).value], ['甲銀行', 1450, '總計', 1450]);
+    assert.strictEqual(String(ws.autoFilter), 'A1:H3', 'the filter leaves 總計 out, so sorting keeps it last');
+    assert.ok(!(await (async () => { const w2 = new ExcelJS.Workbook(); await w2.xlsx.load(await E.toXlsx([], [])); return w2.getWorksheet(E.SUM_SHEET); })()), 'no 銀行彙整 sheet without balances');
+  });
+
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })();

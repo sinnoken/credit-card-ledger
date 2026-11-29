@@ -95,6 +95,29 @@ const payload = (f, mimeType) => ({ name: path.basename(f), mimeType, buffer: fs
     const ordered = (a, dir) => { const v = a.filter((x) => x != null); return v.every((x, i) => !i || (x - v[i - 1]) * dir >= 0) && a.slice(v.length).every((x) => x == null); };
     ok(upAria === 'ascending' && ordered(up, 1) && ordered(down, -1) && JSON.stringify(back) === JSON.stringify(before) && aria === 0,
       `帳戶餘額 sorts by 月底 up, down, then back to statement order (${up.length} rows)`);
+    // 照銀行彙整: one line per bank, the 總計 equals every month-end balance at the rate the 富邦 statement prints (worked out here, not by the app)
+    await page.click('#bal-view [data-balview="bank"]');
+    const sum = await page.evaluate(() => {
+      const S = CC.app.state, files = S.files.filter((f) => f.kind === 'deposit');
+      const printed = files.find((f) => f.bank.id === 'fubon').st.rates;
+      const lines = CC.deposit.balanceRows(files, S.settings);
+      const want = Math.round(lines.reduce((t, l) => t + (l.closing || 0) * (l.ccy === 'TWD' ? 1 : printed[l.ccy]), 0));
+      const foot = document.querySelectorAll('#sum-foot td');
+      return {
+        banks: document.querySelectorAll('#sum-body tr').length, distinct: new Set(lines.map((l) => l.bankId)).size,
+        shown: +foot[5].textContent.replace(/,/g, ''), want, unknown: lines.filter((l) => l.ccy !== 'TWD' && !(printed[l.ccy] > 0)).length,
+        rates: document.getElementById('sum-rates').textContent, btn: document.getElementById('btn-bal').textContent,
+        views: [document.getElementById('bal-acct').hidden, document.getElementById('bal-bank').hidden],
+        pressed: document.querySelector('#bal-view [data-balview="bank"]').getAttribute('aria-pressed'),
+      };
+    });
+    ok(sum.banks === sum.distinct && sum.unknown === 0 && Math.abs(sum.shown - sum.want) <= 1 && /台北富邦 2026-10 月底買匯/.test(sum.rates) && !/預設|缺匯率/.test(sum.rates)
+      && /^複製彙整（\d+ 家）$/.test(sum.btn) && sum.views.join() === 'true,false' && sum.pressed === 'true',
+      `照銀行彙整: ${sum.banks} banks, 總計 matches the month-end balances at the 富邦 rates, rates named as 富邦's`);
+    await page.click('#sum-head [data-ssort="total"]');
+    const totals = await page.$$eval('#sum-body tr', (l) => l.map((tr) => +tr.children[5].textContent.replace(/,/g, '')));
+    ok(totals.every((x, i) => !i || x >= totals[i - 1]), '銀行彙整 sorts by 合計 too');
+    await page.click('#bal-view [data-balview="acct"]');
   }
   ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close(); srv.close();

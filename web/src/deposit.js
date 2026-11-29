@@ -129,6 +129,43 @@
     return out;
   };
 
+  /* ------------------------------ bank summary ------------------------------ */
+  /**
+   * 帳戶餘額 lines (D.balanceRows) → one line per bank: month-end TWD, each foreign currency summed in its own unit and converted
+   * at rates[ccy] (D.rates), and the TWD total. A currency without a rate is listed in `missing` and left out of the total.
+   */
+  D.bankRows = (lines, rates) => {
+    const out = [], by = new Map();
+    for (const l of lines || []) {
+      let b = by.get(l.bankId);
+      if (!b) { b = { bank: l.bank, bankId: l.bankId, accounts: 0, bad: 0, twd: 0, fx: [], fxTwd: 0, total: 0, missing: [] }; by.set(l.bankId, b); out.push(b); }
+      b.accounts++;
+      if (l.status === "bad") b.bad++;
+      if (!num(l.closing)) continue;
+      if ((l.ccy || D.TWD) === D.TWD) { b.twd = round2(b.twd + l.closing); continue; }
+      let x = b.fx.find((y) => y.ccy === l.ccy);
+      if (!x) { const r = (rates || {})[l.ccy]; x = { ccy: l.ccy, amount: 0, ...(r || { rate: null, src: null }), twd: null }; b.fx.push(x); } // rate, src and (富邦) month
+      x.amount = round2(x.amount + l.closing);
+    }
+    for (const b of out) {
+      for (const x of b.fx) {
+        if (x.rate == null) { b.missing.push(x.ccy); continue; }
+        x.twd = round2(x.amount * x.rate); b.fxTwd = round2(b.fxTwd + x.twd);
+      }
+      b.total = round2(b.twd + b.fxTwd);
+    }
+    return out;
+  };
+  /** Where a rate came from, as shown next to it. */
+  D.rateSrc = (x) => (x.src === "fubon" ? `台北富邦 ${x.month} 月底買匯` : x.src === "settings" ? "設定" : x.src === "default" ? "預設，約略" : "缺匯率");
+  /** 'USD 31.5（設定）' for each foreign currency of a bank line (a missing rate says so). */
+  D.rateText = (fx) => (fx || []).map((x) => `${x.ccy} ${x.rate == null ? "—" : x.rate}（${D.rateSrc(x)}）`).join("、");
+  /** The 總計 line over D.bankRows. */
+  D.bankTotal = (rows) => (rows || []).reduce((t, b) => ({
+    accounts: t.accounts + b.accounts, bad: t.bad + b.bad, twd: round2(t.twd + b.twd), fxTwd: round2(t.fxTwd + b.fxTwd), total: round2(t.total + b.total),
+    missing: t.missing.concat(b.missing.filter((c) => !t.missing.includes(c))),
+  }), { accounts: 0, bad: 0, twd: 0, fxTwd: 0, total: 0, missing: [] });
+
   /* ------------------------------ balances ------------------------------ */
   /**
    * One line per account over the given files ([{name, bank:{id,name}, st, rec}]): opening, money in, money out, closing.

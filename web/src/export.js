@@ -33,6 +33,14 @@
   E.BAL_HEAD = ["銀行", "帳戶", "幣別", "月初餘額", "存入合計", "支出合計", "月底餘額", "核對", "筆數", "來源"];
   E.BAL_WIDTHS = [12, 22, 7, 14, 14, 14, 14, 12, 7, 36];
   const BAL_STATUS = { ok: "OK", bad: "不符", balance: "只有餘額" };
+  // the same accounts per bank: month-end TWD plus the foreign currencies converted at the rate shown (CC.deposit.bankRows)
+  E.SUM_SHEET = "銀行彙整";
+  E.SUM_HEAD = ["銀行", "帳戶數", "台幣", "外幣（原幣）", "外幣折台幣", "合計（台幣）", "不符", "匯率"];
+  E.SUM_WIDTHS = [12, 8, 16, 28, 16, 16, 7, 48];
+  const fxText = (fx) => (fx || []).map((x) => `${x.ccy} ${x.amount}`).join("、");
+  const sumLines = (sums) => (sums.rows || []).map((b) => [b.bank, b.accounts, b.twd, fxText(b.fx), b.fx.length ? b.fxTwd : null, b.total, b.bad || null,
+    CC.deposit.rateText(b.fx) + (b.missing.length ? `；${b.missing.join("、")} 缺匯率，沒算進合計` : "")])
+    .concat([["總計", sums.total.accounts, sums.total.twd, "", sums.total.fxTwd || null, sums.total.total, sums.total.bad || null, sums.total.missing.length ? `${sums.total.missing.join("、")} 缺匯率，沒算進合計` : ""]]);
   E.NOTE ="說明：黃底＝類型是程式猜的；藍底＝摘要來自 OCR，可能有錯字；紅底＝金額核對不符。";
   E.FILL_GUESS = "FFF2CC";
   E.FILL_OCR = "DDEBF7";
@@ -145,12 +153,16 @@
     return lines.join("\n");
   };
 
+  /** 銀行彙整 as TSV: sums = { rows: CC.deposit.bankRows, total: CC.deposit.bankTotal }; the last line is 總計. */
+  E.bankSumTSV = (sums) => [E.SUM_HEAD.join("\t")].concat(sumLines(sums).map((l) =>
+    l.map((v, i) => ([2, 4, 5].includes(i) ? amountCell(v) : v == null ? "" : i === 1 || i === 6 ? String(v) : E.textCell(v))).join("\t"))).join("\n");
+
   const fill = (argb) => ({ type: "pattern", pattern: "solid", fgColor: { argb: "FF" + argb } });
 
   const resultText = (ck) => (ck.error ? (/^(需核對|不符)/.test(ck.error) ? ck.error : "錯誤：" + ck.error) : ck.ok ? "OK" : "不符，請檢查");
 
   /** rows: OutRow[]; checks: [{file, bank, closing, prev, cur, total, expect, ok, count, error?, due?, card?}]; bals: CC.deposit.balanceRows lines (optional) → ArrayBuffer */
-  E.toXlsx = async (rows, checks, bals) => {
+  E.toXlsx = async (rows, checks, bals, sums) => {
     const X = g.ExcelJS;
     if (!X) throw new Error("Excel 元件尚未載入");
     const wb = new X.Workbook();
@@ -220,6 +232,19 @@
       }
       E.BAL_WIDTHS.forEach((w, i) => { wl.getColumn(i + 1).width = w; });
       wl.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: E.BAL_HEAD.length } }; // 表頭的篩選鈕：在 Excel 裡也能排序
+    }
+    if (sums && sums.rows && sums.rows.length) {
+      const ws = wb.addWorksheet(E.SUM_SHEET, { views: [{ state: "frozen", xSplit: 0, ySplit: 1, topLeftCell: "A2" }] });
+      ws.addRow(E.SUM_HEAD).eachCell((c) => { c.font = { bold: true }; });
+      const lines = sumLines(sums);
+      lines.forEach((l, k) => {
+        const r = ws.addRow(l);
+        for (const c of [3, 5, 6]) r.getCell(c).numFmt = "#,##0";
+        if (k === lines.length - 1) r.eachCell((c) => { c.font = { bold: true }; });           // 總計
+        else if (l[6]) for (let i = 1; i <= E.SUM_HEAD.length; i++) r.getCell(i).fill = fill(E.FILL_BAD);
+      });
+      E.SUM_WIDTHS.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+      ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1 + lines.length - 1, column: E.SUM_HEAD.length } };
     }
     const buf = await wb.xlsx.writeBuffer();
     // Node returns a Buffer; normalise to an exact ArrayBuffer

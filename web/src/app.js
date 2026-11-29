@@ -28,6 +28,8 @@
     filter: "pending",
     sort: null,             // {key, dir: 1|-1} from a review-table header click; null = file order
     balSort: null,          // the same for the 帳戶餘額 table; null = statement order
+    balView: "acct",        // 帳戶餘額 shown per account ('acct') or per bank with foreign currencies in TWD ('bank')
+    sumSort: null,          // sort of the per-bank table
     cursor: null,
     open: new Set(),        // expanded row ids
     openFiles: new Set(),
@@ -86,9 +88,13 @@
     bank: (x) => x.bank, account: (x) => x.account, ccy: (x) => x.ccy, status: (x) => BAL_STATUS_ORDER[x.status],
     opening: (x) => x.opening, in: (x) => (x.count ? x.inAmt : null), out: (x) => (x.count ? x.outAmt : null), closing: (x) => x.closing,
   };
-  function sortedBalances(list) {
-    const s = S.balSort; if (!s || !BAL_KEYS[s.key]) return list;
-    const key = BAL_KEYS[s.key];
+  const SUM_KEYS = {
+    bank: (x) => x.bank, accounts: (x) => x.accounts, twd: (x) => x.twd, fxTwd: (x) => (x.fx.length ? x.fxTwd : null), total: (x) => x.total, bad: (x) => x.bad,
+  };
+  /** Lines sorted by s = {key, dir} over keys (a missing value stays last); null = the given order. */
+  function sortLines(list, s, keys) {
+    if (!s || !keys[s.key]) return list;
+    const key = keys[s.key];
     return list.map((x, i) => [x, key(x), i]).sort((a, b) => {
       if (a[1] == null || b[1] == null) return (a[1] == null) - (b[1] == null) || a[2] - b[2];
       const c = typeof a[1] === "number" ? a[1] - b[1] : collator.compare(String(a[1]), String(b[1]));
@@ -644,22 +650,53 @@
   }
   const manualCount = () => S.rows.filter((r) => !r.excluded && r.desc === MANUAL).length;
   function ackNow() { S.ack = true; S.ackSig = { keys: new Set(problems().map((p) => p.key)), man: manualCount() }; }
-  /** 帳戶餘額 lines of every deposit statement that was read (also those that did not add up: they are marked). */
-  const balanceLines = () => CC.deposit.balanceRows(S.files.filter((f) => f.kind === "deposit" && f.st && (f.status === "ok" || f.status === "bad")), S.settings);
+  /** Deposit statements that were read (also those that did not add up: their accounts are marked). */
+  const depFiles = () => S.files.filter((f) => f.kind === "deposit" && f.st && (f.status === "ok" || f.status === "bad"));
+  /** 帳戶餘額 lines, one per account. */
+  const balanceLines = () => CC.deposit.balanceRows(depFiles(), S.settings);
+  /** 銀行彙整: one line per bank (foreign currencies in TWD at the 富邦 / settings / default rate) and the 總計. */
+  function bankSums() {
+    const lines = balanceLines(), rows = CC.deposit.bankRows(lines, CC.deposit.rates(lines.map((l) => l.ccy), depFiles(), S.settings));
+    return { rows, total: CC.deposit.bankTotal(rows) };
+  }
+  const markSort = (head, attr, s) => doc.querySelectorAll(`${head} [${attr}]`).forEach((h) => {
+    if (s && s.key === h.getAttribute(attr)) h.parentElement.setAttribute("aria-sort", s.dir === 1 ? "ascending" : "descending");
+    else h.parentElement.removeAttribute("aria-sort");
+  });
   function renderBalances() {
     const b = balanceLines(), box = $("#bal-box");
     box.hidden = !b.length; $("#btn-bal").hidden = !b.length;
     if (!b.length) return;
     const bad = b.filter((x) => x.status === "bad").length;
     $("#bal-title").textContent = `帳戶餘額（${b.length} 個帳戶${bad ? "，" + bad + " 個不符" : ""}）`;
-    $("#btn-bal").textContent = `複製餘額（${b.length}）`;
-    doc.querySelectorAll("#bal-head [data-bsort]").forEach((h) => {
-      if (S.balSort && S.balSort.key === h.dataset.bsort) h.parentElement.setAttribute("aria-sort", S.balSort.dir === 1 ? "ascending" : "descending");
-      else h.parentElement.removeAttribute("aria-sort");
-    });
-    $("#bal-body").innerHTML = sortedBalances(b).map((x) => `<tr${x.status === "bad" ? ' class="bad"' : ""} title="${esc(x.issue)}"><td>${esc(x.bank)}</td><td>${esc(x.account)}</td><td>${esc(x.ccy)}</td>
+    const bank = S.balView === "bank", sums = bankSums();
+    doc.querySelectorAll("#bal-view [data-balview]").forEach((v) => v.setAttribute("aria-pressed", String(v.dataset.balview === S.balView)));
+    $("#bal-acct").hidden = bank; $("#bal-bank").hidden = !bank;
+    $("#btn-bal").textContent = bank ? `複製彙整（${sums.rows.length} 家）` : `複製餘額（${b.length}）`;
+    renderSums(sums);
+    markSort("#bal-head", "data-bsort", S.balSort);
+    $("#bal-body").innerHTML = sortLines(b, S.balSort, BAL_KEYS).map((x) => `<tr${x.status === "bad" ? ' class="bad"' : ""} title="${esc(x.issue)}"><td>${esc(x.bank)}</td><td>${esc(x.account)}</td><td>${esc(x.ccy)}</td>
       <td class="n">${moneyFx(x.opening)}</td><td class="n">${x.count ? moneyFx(x.inAmt) : "—"}</td><td class="n">${x.count ? moneyFx(x.outAmt) : "—"}</td><td class="n">${moneyFx(x.closing)}</td>
       <td>${x.status === "bad" ? "不符" : x.status === "ok" ? "OK" : "只有餘額"}</td></tr>`).join("");
+  }
+  function renderSums(sums) {
+    const fx = (x) => x.fx.map((y) => `${esc(y.ccy)} ${moneyFx(y.amount)}`).join("<br>") || "—";
+    const twd = (n) => moneyFx(Math.round(n));
+    const state = (x) => (x.bad ? x.bad + " 個不符" : x.missing.length ? "缺匯率" : "OK");
+    markSort("#sum-head", "data-ssort", S.sumSort);
+    $("#sum-body").innerHTML = sortLines(sums.rows, S.sumSort, SUM_KEYS).map((x) => `<tr${x.bad || x.missing.length ? ' class="bad"' : ""}>
+      <td>${esc(x.bank)}</td><td class="n">${x.accounts}</td><td class="n">${twd(x.twd)}</td><td class="n">${fx(x)}</td>
+      <td class="n">${x.fx.length ? twd(x.fxTwd) : "—"}</td><td class="n">${twd(x.total)}</td><td>${state(x)}</td></tr>`).join("");
+    const t = sums.total;
+    $("#sum-foot").innerHTML = `<tr><td>總計</td><td class="n">${t.accounts}</td><td class="n">${twd(t.twd)}</td><td></td>
+      <td class="n">${twd(t.fxTwd)}</td><td class="n">${twd(t.total)}</td><td>${state(t)}</td></tr>`;
+    const used = new Map();
+    for (const r of sums.rows) for (const y of r.fx) if (!used.has(y.ccy)) used.set(y.ccy, y);
+    const have = [...used.values()].filter((y) => y.rate != null), miss = [...used.values()].filter((y) => y.rate == null);
+    $("#sum-rates").textContent = !used.size ? "沒有外幣帳戶。" : "匯率（每 1 單位折合新臺幣）："
+      + (have.map((y) => `${y.ccy} ${y.rate}（${CC.deposit.rateSrc(y)}）`).join("、") || "無")
+      + (miss.length ? `；${miss.map((y) => y.ccy).join("、")} 缺匯率，沒算進合計` + (miss.some((y) => y.ccy === "外幣") ? "（中國信託讀不出幣別）" : "") : "")
+      + "。可在設定的「外幣匯率」填。";
   }
   function renderExport() {
     renderBalances();
@@ -688,13 +725,13 @@
     $("#btn-fixed").textContent = `複製固定（${fixed}）`; $("#btn-float").textContent = `複製浮動（${flo}）`;
     $("#btn-pay").textContent = `複製繳費（${pay}）`; $("#btn-income").textContent = `複製收入（${inc}）`;
     $("#btn-bank").textContent = `複製轉帳（${bank}）`;
-    const extra = (inc ? [CC.exporter.INCOME_SHEET] : []).concat(bank ? [CC.exporter.BANK_SHEET] : []);
+    const extra = (inc ? [CC.exporter.INCOME_SHEET] : []).concat(bank ? [CC.exporter.BANK_SHEET] : [], bals ? [CC.exporter.BAL_SHEET, CC.exporter.SUM_SHEET] : []);
     const pend = S.rows.filter(isPending).length;
     $("#export-summary").textContent = !rows.length && !bals ? "等明細出來" : running ? "還在處理帳單…" :
       pend ? `還有 ${pend} 筆待確認，也可以先匯出` : "可以匯出了";
     $("#export-hint").textContent = S.dl === null
       ? "這個環境不能存檔，請用「複製固定」「複製浮動」「複製繳費」" + (inc ? "「複製收入」" : "") + (bank ? "「複製轉帳」" : "") + "，貼到活頁簿對應的工作表。複製的內容含標題列。"
-      : "Excel 檔含「固定」「浮動」「核對結果」「繳費」" + extra.map((x) => `「${x}」`).join("") + "四五六"[extra.length] + "張工作表。複製的內容含標題列，可直接貼到活頁簿。";
+      : "Excel 檔含「固定」「浮動」「核對結果」「繳費」" + extra.map((x) => `「${x}」`).join("") + "四五六七八"[extra.length] + "張工作表。複製的內容含標題列，可直接貼到活頁簿。";
   }
   function exportRows(sheet) {
     return S.rows.filter((r) => !r.excluded && (!sheet || r.sheet === sheet))
@@ -721,7 +758,7 @@
   async function doXlsx() {
     const btn = $("#btn-xlsx"); btn.disabled = true; msg("#export-msg", "產生 Excel 中…");
     try {
-      const buf = await CC.exporter.toXlsx(exportRows(), checks(), balanceLines());
+      const buf = await CC.exporter.toXlsx(exportRows(), checks(), balanceLines(), bankSums());
       const close = S.files.map((f) => f.st && f.st.closing).filter(Boolean).sort().pop() || new Date().toISOString().slice(0, 10);
       const name = `信用卡明細_${close.slice(0, 4)}${close.slice(5, 7)}.xlsx`;
       await CC.exporter.save(name, buf);
@@ -730,9 +767,10 @@
     renderExport(); renderSteps();
   }
   function doCopy(sheet) {
-    const X = CC.exporter, pay = sheet === "繳費", bal = sheet === X.BAL_SHEET, box = $("#tsv-box"), ta = $("#tsv-text");
-    const rows = pay ? X.payRows(checks()) : bal ? balanceLines() : exportRows(sheet);
-    const tsv = pay ? X.payTSV(checks()) : bal ? X.balanceTSV(rows) : sheet === X.INCOME_SHEET ? X.incomeTSV(rows) : sheet === X.BANK_SHEET ? X.bankTSV(rows) : X.toTSV(rows);
+    const X = CC.exporter, pay = sheet === "繳費", bal = sheet === X.BAL_SHEET, sum = sheet === X.SUM_SHEET, box = $("#tsv-box"), ta = $("#tsv-text");
+    const sums = sum ? bankSums() : null;
+    const rows = pay ? X.payRows(checks()) : bal ? balanceLines() : sum ? sums.rows : exportRows(sheet);
+    const tsv = pay ? X.payTSV(checks()) : bal ? X.balanceTSV(rows) : sum ? X.bankSumTSV(sums) : sheet === X.INCOME_SHEET ? X.incomeTSV(rows) : sheet === X.BANK_SHEET ? X.bankTSV(rows) : X.toTSV(rows);
     const fallback = () => {
       box.hidden = false; ta.value = tsv; ta.focus(); ta.select();
       msg("#export-msg", `瀏覽器不讓程式寫入剪貼簿，${sheet} ${rows.length} 筆已選取在下面，請自行複製。`, "bad");
@@ -940,7 +978,17 @@
     $("#btn-pay").addEventListener("click", () => doCopy("繳費"));
     $("#btn-income").addEventListener("click", () => doCopy(CC.exporter.INCOME_SHEET));
     $("#btn-bank").addEventListener("click", () => doCopy(CC.exporter.BANK_SHEET));
-    $("#btn-bal").addEventListener("click", () => doCopy(CC.exporter.BAL_SHEET));
+    $("#btn-bal").addEventListener("click", () => doCopy(S.balView === "bank" ? CC.exporter.SUM_SHEET : CC.exporter.BAL_SHEET));
+    $("#bal-view").addEventListener("click", (e) => {
+      const v = e.target.closest("[data-balview]"); if (!v) return;
+      S.balView = v.dataset.balview; renderBalances();
+    });
+    $("#sum-head").addEventListener("click", (e) => {
+      const h = e.target.closest("[data-ssort]"); if (!h) return;
+      const s = S.sumSort, key = h.dataset.ssort;
+      S.sumSort = !s || s.key !== key ? { key, dir: 1 } : s.dir === 1 ? { key, dir: -1 } : null;
+      renderBalances();
+    });
     $("#slip-add").addEventListener("click", () => {
       const ta = $("#slip-text");
       if (addSlipText(ta.value)) ta.value = ""; // the pasted payslip is not left on screen
