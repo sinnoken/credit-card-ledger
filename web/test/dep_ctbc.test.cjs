@@ -89,6 +89,12 @@ const good = read(p1, p2);
     assert.ok(!D.reconcile(st).ok);
   });
 
+  await t('只有日期的一行（結單日）不是交易：不產生「讀不出來」的警告', () => {
+    const st = D.byId('ctbc').parse(read(p1.concat([left('2026/10/31', 222, 239)]), p2));
+    assert.ok(!/讀不出來/.test(st.warn), st.warn);
+    assert.ok(D.reconcile(st).ok);
+  });
+
   await t('透支：負數餘額照算', () => {
     const items = head().concat(summary.slice(0, 2), [it('-50', 292, 300)], acct('12345**6789*', '100', 500), row('2026/10/05', OUT, '150', '-50', 520));
     const st = D.byId('ctbc').parse(read(items));

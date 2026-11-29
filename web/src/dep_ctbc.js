@@ -36,7 +36,7 @@
           if (isAmt(bal.t) && bal.x1 > BAL_X1) { cur = { no: t[0], kind: "存款", ccy: "TWD", opening: U.toNum(bal.t), closing: null, rows: [] }; accounts.push(cur); }
           continue;
         }
-        if (isDate(t[0])) {                                                                      // 交易列：日期、金額、餘額
+        if (isDate(t[0]) && L.segs.length > 1) {                                                 // 交易列：日期、金額、餘額（單獨一個日期，如結單日，不是交易）
           if (!(cur && L.segs.length === 3 && isAmt(t[1]) && isAmt(t[2]) && L.segs[2].x1 > BAL_X1)) { unparsed.push(t[0]); continue; }
           const date = toIso(t[0]);
           if (!date) throw new Error("中信存款日期不合法：" + t[0]);
