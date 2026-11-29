@@ -57,9 +57,9 @@ const payload = (f, mimeType) => ({ name: path.basename(f), mimeType, buffer: fs
     ok(await page.evaluate(() => document.activeElement.matches('#s2 .fold')), 'the folding step 2 leaves the focus on its own button');
   }
   // bank deposit statements (private): every statement reads, adds up and no account is flagged
-  if (need(['銀行對帳單'], 'pages.test deposit statements')) {
+  if (need(['dep'], 'pages.test deposit statements')) {
     await page.reload(); await page.waitForSelector('#app');
-    const dir = path.join(FIX, '銀行對帳單');
+    const dir = path.join(FIX, 'dep'); // the golden copy: the 銀行對帳單 folder changes month by month
     const deps = fs.readdirSync(dir).filter((f) => /\.pdf$/i.test(f)).map((f) => path.join(dir, f));
     await page.setInputFiles('#file-input', deps.map((f) => payload(f, 'application/pdf')));
     await page.waitForFunction((n) => {
