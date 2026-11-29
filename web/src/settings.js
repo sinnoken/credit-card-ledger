@@ -46,6 +46,8 @@
     cardByLast4: {},
     // bank deposit accounts: '<bankId>:<account no. as printed>' → 帳戶名稱 used on the 轉帳 sheet (default '<銀行><尾碼>')
     accounts: {},
+    // foreign currency → TWD per unit for the bank summary when no 富邦 statement prints one (empty: built-in default)
+    rates: {},
     // Generic starter rules only (utilities, telecom, tax, fuel, parking, tolls, convenience stores,
     // large e-commerce platforms). Personal rules belong in the user's own settings JSON (匯入設定 JSON).
     rules: [
@@ -85,6 +87,9 @@
   /** Define an own data property: keys like "__proto__" / "constructor" stay ordinary keys (no prototype setter). */
   const put = (o, k, v) => { Object.defineProperty(o, k, { value: v, enumerable: true, writable: true, configurable: true }); return o; };
   /** Fresh plain object from src's own enumerable string-valued entries (others dropped). */
+  const CCY_RE = /^[A-Z]{3}$/;
+  /** Fresh {CCY: positive number} from own entries (others dropped). */
+  const copyRates = (src) => { const o = {}; for (const [k, v] of Object.entries(src)) if (CCY_RE.test(k) && typeof v === "number" && v > 0 && Number.isFinite(v)) put(o, k, v); return o; };
   const copyStrMap = (src) => { const o = {}; for (const [k, v] of Object.entries(src)) if (typeof v === "string") put(o, k, v); return o; };
   /** Card → fresh {name?, defaultType?} from own string fields only (anything else, incl. an own "__proto__", is dropped). */
   const cardEntry = (base, c) => {
@@ -100,7 +105,7 @@
   const pairList = (a) => a.filter((p) => Array.isArray(p) && p.length === 2 && typeof p[0] === "string" && typeof p[1] === "string")
     .map((p) => [p[0], p[1]]);
   const SRCS = ["manual", "workbook"];
-  const FIELDS = ["dateMode", "cards", "cardByLast4", "accounts", "rules", "fixedTypes", "floatingTypes", "incomeTypes", "bankTargets", "payslip", "ocrFix"];
+  const FIELDS = ["dateMode", "cards", "cardByLast4", "accounts", "rates", "rules", "fixedTypes", "floatingTypes", "incomeTypes", "bankTargets", "payslip", "ocrFix"];
   /** payslip settings → fresh {account, companies} from own string fields only. */
   const payslipEntry = (p) => {
     const o = { account: "", companies: [] };
@@ -139,6 +144,7 @@
         if (isObj(c)) put(s.cards, id, cardEntry(hasOwn(s.cards, id) ? s.cards[id] : null, c));
     if (isObj(o.cardByLast4)) s.cardByLast4 = copyStrMap(o.cardByLast4);
     if (isObj(o.accounts)) s.accounts = copyStrMap(o.accounts);
+    if (isObj(o.rates)) s.rates = Object.assign(copyRates(s.rates || {}), copyRates(o.rates));
     if (Array.isArray(o.rules)) s.rules = ruleList(o.rules);
     if (isObj(o.learned)) s.learned = copyLearned(o.learned);
     if (isStrArr(o.fixedTypes)) s.fixedTypes = Array.from(new Set([...o.fixedTypes]));
@@ -191,6 +197,13 @@
       if (!isObj(o.accounts)) fail("accounts 必須是物件");
       for (const [k, v] of Object.entries(o.accounts))
         if (typeof v !== "string") fail("存款帳戶 " + k + " 的名稱必須是文字");
+    }
+    if (o.rates != null) {
+      if (!isObj(o.rates)) fail("rates 必須是物件");
+      for (const [k, v] of Object.entries(o.rates)) {
+        if (!CCY_RE.test(k)) fail("匯率的幣別代碼必須是三個大寫英文字母：" + k);
+        if (typeof v !== "number" || !(v > 0) || !Number.isFinite(v)) fail(k + " 的匯率必須是正數");
+      }
     }
     if (o.rules != null) {
       if (!Array.isArray(o.rules)) fail("rules 必須是陣列");

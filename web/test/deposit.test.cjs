@@ -161,6 +161,31 @@ const st = { bank: 'xbk', closing: '2026-10-31', accounts: [twd, usd, only] };
     assert.deepStrictEqual(merged.accounts, { 'xbk:123456***101': '薪轉戶' });
   });
 
+  await t('settings: rates (TWD per unit) kept when positive, validated, merged by currency', () => {
+    const S = CC.settings;
+    assert.deepStrictEqual(S.defaults().rates, {});
+    const s = S.importJSON(JSON.stringify({ rates: { USD: 30.5, AUD: 20 } }));
+    assert.deepStrictEqual(s.rates, { USD: 30.5, AUD: 20 });
+    assert.throws(() => S.importJSON(JSON.stringify({ rates: { USD: 0 } })), /USD 的匯率必須是正數/);
+    assert.throws(() => S.importJSON(JSON.stringify({ rates: { USD: '30' } })), /USD 的匯率必須是正數/);
+    assert.throws(() => S.importJSON(JSON.stringify({ rates: { usd: 30 } })), /幣別代碼/);
+    assert.throws(() => S.importJSON(JSON.stringify({ rates: [] })), /rates 必須是物件/);
+    assert.deepStrictEqual(S.importJSON(JSON.stringify({ rules: [] }), s).rates, { USD: 30.5, AUD: 20 }); // a partial import keeps them
+  });
+
+  await t('rates: 富邦 statement first, then the settings, then the built-in default; a currency with none is missing', () => {
+    const fubon = (closing, rates) => ({ name: 'f.pdf', bank: { id: 'fubon', name: '台北富邦' }, st: { closing, accounts: [], rates } });
+    const files = [fubon('2026-09-30', { USD: 11, AUD: 12 }), fubon('2026-10-31', { USD: 21 })];
+    const r = D.rates(['USD', 'AUD', 'JPY', 'ZAR', 'XYZ', 'TWD', '外幣'], files, { rates: { JPY: 0.5, AUD: 99 } });
+    assert.deepStrictEqual([r.USD.rate, r.USD.src, r.USD.month], [21, 'fubon', '2026-10']);   // the latest 富邦 month
+    assert.deepStrictEqual([r.AUD.rate, r.AUD.src, r.AUD.month], [12, 'fubon', '2026-09']);   // an older 富邦 table still beats the settings
+    assert.deepStrictEqual([r.JPY.rate, r.JPY.src], [0.5, 'settings']);
+    assert.deepStrictEqual([r.ZAR.rate, r.ZAR.src], [D.DEFAULT_RATES.ZAR, 'default']);
+    assert.ok(!r.XYZ && !r.TWD && !r['外幣'], 'no rate for an unknown currency, TWD or the unnamed 外幣');
+    for (const c of ['USD', 'AUD', 'ZAR', 'JPY', 'EUR', 'GBP', 'HKD', 'CNY', 'CAD', 'CHF', 'NZD', 'SEK', 'SGD', 'THB'])
+      assert.ok(D.DEFAULT_RATES[c] > 0, 'a default for every currency of the 富邦 table: ' + c);
+  });
+
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })();

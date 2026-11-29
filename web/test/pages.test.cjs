@@ -29,6 +29,15 @@ const payload = (f, mimeType) => ({ name: path.basename(f), mimeType, buffer: fs
   // not hidden by the capability check (its step may be folded until there are rows, so test the attribute, not visibility)
   ok(await page.evaluate(() => document.getElementById('btn-xlsx').hidden) === false, '存成 Excel not hidden without the downloads capability');
 
+  // 設定 → 外幣匯率: a positive value is kept, an emptied or invalid one falls back to the default (placeholder)
+  const rate = await page.evaluate(() => {
+    const i = document.querySelector('#rate-grid [data-rate="USD"]'), set = (v) => { i.value = v; i.dispatchEvent(new Event('change', { bubbles: true })); return CC.app.state.settings.rates.USD; };
+    const r = { cells: document.querySelectorAll('#rate-grid [data-rate]').length, placeholder: i.placeholder, kept: set('30.5'), bad: set('-1'), empty: set('30.5') && set('') };
+    return r;
+  });
+  ok(rate.cells === 14 && rate.placeholder === '31' && rate.kept === 30.5 && rate.bad === undefined && rate.empty === undefined,
+    `設定的外幣匯率: 14 currencies, a value is saved, empty or negative goes back to the default (${JSON.stringify(rate)})`);
+
   if (need(['pdf'], 'pages.test statements')) {
     const pdfs = fs.readdirSync(path.join(FIX, 'pdf')).filter((f) => f.endsWith('.pdf')).map((f) => path.join(FIX, 'pdf', f));
     await page.setInputFiles('#file-input', pdfs.map((f) => payload(f, 'application/pdf')));

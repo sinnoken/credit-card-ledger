@@ -108,6 +108,27 @@
     return { total: round2(total), expect: round2(expect), ok: !!(st.accounts || []).length && accounts.every((x) => x.ok), accounts };
   };
 
+  /* ------------------------------ exchange rates ------------------------------ */
+  /** Rough TWD per unit, the last resort when no 富邦 statement and no setting gives one (shown as 預設（約略）). */
+  D.DEFAULT_RATES = Object.freeze({ USD: 31, EUR: 35, JPY: 0.21, GBP: 41, AUD: 20, CAD: 22, CHF: 38, HKD: 4, SGD: 24, NZD: 18, SEK: 3.2, THB: 0.9, ZAR: 1.7, CNY: 4.3 });
+  /**
+   * Rate of each currency: the latest 富邦 statement that prints it (month-end buying rate), else settings.rates, else the default.
+   * → { CCY: { rate, src: 'fubon'|'settings'|'default', month? } }; TWD, the unnamed '外幣' and unknown codes get none.
+   */
+  D.rates = (ccys, files, s) => {
+    const printed = (files || []).filter((f) => f.st && f.st.rates && f.bank && f.bank.id === "fubon")
+      .sort((a, b) => String(b.st.closing || "").localeCompare(String(a.st.closing || "")));
+    const own = (s && s.rates) || {}, out = {};
+    for (const c of new Set(ccys || [])) {
+      if (c === D.TWD) continue;
+      const f = printed.find((x) => num(x.st.rates[c]) && x.st.rates[c] > 0);
+      if (f) out[c] = { rate: f.st.rates[c], src: "fubon", month: String(f.st.closing || "").slice(0, 7) };
+      else if (num(own[c]) && own[c] > 0) out[c] = { rate: own[c], src: "settings" };
+      else if (Object.prototype.hasOwnProperty.call(D.DEFAULT_RATES, c)) out[c] = { rate: D.DEFAULT_RATES[c], src: "default" };
+    }
+    return out;
+  };
+
   /* ------------------------------ balances ------------------------------ */
   /**
    * One line per account over the given files ([{name, bank:{id,name}, st, rec}]): opening, money in, money out, closing.

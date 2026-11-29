@@ -369,6 +369,10 @@ tr.detail > td { background: var(--bg); padding: 12px 14px 14px 40px; height: au
 .grp input[type="file"] { font-size: 13px; max-width: 100%; }
 .wb-map { margin: 0; padding-left: 18px; display: grid; gap: 2px; }
 .card-wrap { overflow-x: auto; }
+.rates { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 6px 12px; }
+.rates label { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.rates span { width: 34px; font-family: var(--f-mono); color: var(--muted); }
+.rates input { width: 100%; min-width: 0; min-height: 32px; padding: 3px 6px; border: 1px solid var(--rule); border-radius: 2px; background: var(--bg); font-family: var(--f-mono); }
 .cards { border-collapse: collapse; width: 100%; font-size: 13px; }
 .cards th { text-align: left; color: var(--muted); font-weight: 500; padding: 4px 6px; border-bottom: 1px solid var(--rule-strong); }
 .cards td { padding: 4px 6px; border-bottom: 1px solid var(--rule); }

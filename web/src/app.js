@@ -799,6 +799,8 @@
         <td><select id="card-type-${b.id}" data-card="${b.id}" data-k="defaultType" aria-label="${esc(b.name)} 預設類型">${types.map(([t]) => `<option${t === c.defaultType ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></td></tr>`;
     }).join("");
     $("#slip-account").value = (s.payslip && s.payslip.account) || "";
+    $("#rate-grid").innerHTML = Object.entries(CC.deposit.DEFAULT_RATES).map(([c, d]) =>
+      `<label><span>${c}</span><input type="number" inputmode="decimal" min="0" step="any" data-rate="${c}" value="${s.rates && s.rates[c] ? s.rates[c] : ""}" placeholder="${d}" aria-label="${c} 匯率（空白用預設 ${d}）"></label>`).join("");
     const L = Object.values(s.learned || {}), conf = L.filter((x) => x && x.conflict).length;
     $("#learned-count").textContent = L.length
       ? `已學會 ${L.length} 種摘要的分類` + (conf ? `，其中 ${conf} 種在舊紀錄有兩種分法（會標黃）` : "") + "。"
@@ -942,6 +944,13 @@
     $("#slip-add").addEventListener("click", () => {
       const ta = $("#slip-text");
       if (addSlipText(ta.value)) ta.value = ""; // the pasted payslip is not left on screen
+    });
+    $("#rate-grid").addEventListener("change", (e) => {
+      const i = e.target.closest("[data-rate]"); if (!i) return;
+      const v = Number(i.value), rates = Object.assign({}, S.settings.rates);
+      if (i.value.trim() !== "" && v > 0 && Number.isFinite(v)) rates[i.dataset.rate] = v;
+      else { delete rates[i.dataset.rate]; i.value = ""; }   // empty or not a positive number: back to the default
+      S.settings.rates = rates; saveSettings(); renderExport();
     });
     $("#slip-account").addEventListener("change", (e) => {
       S.settings.payslip = Object.assign({ companies: [] }, S.settings.payslip, { account: e.target.value.trim() });

@@ -89,6 +89,7 @@ CC.settings.DEFAULTS = { version:1, dateMode:'帳單日'|'消費日'|'入帳日'
   fixedTypes:[...], floatingTypes:[...], ocrFix:[[a,b]],
   incomeTypes:[...],                                           // 收入類型 for 收入; default 薪資 薪資加給 節日績效獎金 各類補助 勞務兼差收入 非勞務收入
   bankTargets:[...],                                           // 轉入銀行 learned from the 轉帳 sheet; a payslip deduction typed with one goes to 轉帳
+  accounts: { '<bankId>:<no>[|CCY]': '帳戶名稱' }, rates: { USD: 30.5 },   // rates: TWD per unit, positive; drawer 外幣匯率 (empty = default)
   payslip: { account:'', companies:[{ name, keys:[...], account? }] } }   // account = 收入形式/消費方式 of payslip rows (drawer 薪資入帳帳戶);
 CC.settings.load() / save(s)                     // localStorage 'cc-settings-v1', try/catch, merge with DEFAULTS
 CC.settings.exportJSON(s) → string ; importJSON(str, current?) → settings (validated) | throws Error(中文)
@@ -157,9 +158,11 @@ CC.deposit.reconcile(st) → { total, expect, ok, accounts:[{no, ok, checked, is
 CC.deposit.accountKey(bankId, no, ccy) → '<bankId>:<no as printed>' (+'|<ccy>' unless TWD: one number can hold several currencies)
 CC.deposit.sameNo(a, b)                    // each '*'/'X' is one digit: 400100***277 ≈ 400100522277 when every visible character agrees
 CC.deposit.accountName(bankId, bankName, account, settings) → 帳戶名稱   // settings.accounts[key] (a name for the masked number also finds the full one) or '<銀行><尾碼>' (+'(USD)' unless TWD)
+CC.deposit.DEFAULT_RATES = { USD, EUR, JPY, GBP, AUD, CAD, CHF, HKD, SGD, NZD, SEK, THB, ZAR, CNY }   // rough TWD per unit, last resort, shown as 預設（約略）
+CC.deposit.rates(ccys, files, settings) → { CCY: { rate, src:'fubon'|'settings'|'default', month? } }   // latest 富邦 statement printing it, else settings.rates, else default; none for TWD/外幣/unknown
 CC.deposit.balanceRows(files, settings) → [{bank, account, no, kind, ccy, opening, inAmt, outAmt, closing, count, status:'ok'|'bad'|'balance', issue, file}]
 // the same account in two statements (bank, currency, sameNo) is one line: the one with transactions wins; two different closing balances make it 'bad'
-CC.exporter.balanceTSV(rows) / toXlsx(rows, checks, balances)   // 帳戶餘額: one line per account; 轉帳 columns 存/提/轉 = type, 轉入銀行 empty for deposit rows
+CC.exporter.balanceTSV(rows) / toXlsx(rows, checks, balances)   // 帳戶餘額: one line per account
 ```
 A deposit file's check line carries kind 'deposit' (kept out of 繳費). Decryption and passwords are the credit-card flow: same chips, same per-file retry.
 
