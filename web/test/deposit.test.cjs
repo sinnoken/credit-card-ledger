@@ -156,6 +156,7 @@ const st = { bank: 'xbk', closing: '2026-10-31', accounts: [twd, usd, only] };
     const wk = wb.getWorksheet('轉帳'), wl = wb.getWorksheet(E.BAL_SHEET);
     assert.deepStrictEqual([wk.getRow(2).getCell(4).value, wk.getRow(2).getCell(5).value, wk.getRow(2).getCell(6).value], ['存款', null, 500]);
     assert.deepStrictEqual([wl.getRow(1).getCell(2).value, wl.getRow(2).getCell(2).value, wl.getRow(2).getCell(7).value], ['帳戶', '範例銀行101', 1250]);
+    assert.ok(/^A1:J1$/.test(String(wl.autoFilter)), 'the 帳戶餘額 header carries Excel filter buttons (sort in Excel): ' + JSON.stringify(wl.autoFilter));
     assert.ok(!(await (async () => { const w2 = new ExcelJS.Workbook(); await w2.xlsx.load(await E.toXlsx(dep, [])); return w2.getWorksheet(E.BAL_SHEET); })()), 'no 帳戶餘額 sheet without balances');
   });
 

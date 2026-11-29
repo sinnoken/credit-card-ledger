@@ -75,6 +75,20 @@ const payload = (f, mimeType) => ({ name: path.basename(f), mimeType, buffer: fs
     const ctbc = await page.evaluate(() => CC.app.state.rows.filter((r) => r.kind === 'deposit' && r.bank === 'ctbc').map((r) => [r.ocr, r.desc]));
     ok(ctbc.length > 0 && ctbc.every(([o, d]) => o && d && !/需人工確認/.test(d)), `中信存款摘要由 OCR 填入 (${ctbc.length} 筆)`);
     ok(await page.evaluate(() => document.getElementById('s3').dataset.folded === '0') && !(await page.isHidden('#btn-bal')), 'step 3 is open with 複製餘額 once balances exist');
+    // 帳戶餘額 header sort: 月底 ascending → descending → statement order; a missing value stays last; aria-sort on the sorted column only
+    const balCol = () => page.$$eval('#bal-body tr', (l) => l.map((tr) => tr.children[6].textContent));
+    const toN = (s) => (s === '—' ? null : +s.replace(/,/g, ''));
+    await page.evaluate(() => { document.getElementById('bal-box').open = true; });
+    const before = await balCol();
+    await page.click('#bal-head [data-bsort="closing"]');
+    const up = (await balCol()).map(toN), upAria = await page.getAttribute('#bal-head th:nth-child(7)', 'aria-sort');
+    await page.click('#bal-head [data-bsort="closing"]');
+    const down = (await balCol()).map(toN);
+    await page.click('#bal-head [data-bsort="closing"]');
+    const back = await balCol(), aria = await page.$$eval('#bal-head th[aria-sort]', (l) => l.length);
+    const ordered = (a, dir) => { const v = a.filter((x) => x != null); return v.every((x, i) => !i || (x - v[i - 1]) * dir >= 0) && a.slice(v.length).every((x) => x == null); };
+    ok(upAria === 'ascending' && ordered(up, 1) && ordered(down, -1) && JSON.stringify(back) === JSON.stringify(before) && aria === 0,
+      `帳戶餘額 sorts by 月底 up, down, then back to statement order (${up.length} rows)`);
     // 套用到同摘要 on a deposit row stays among deposit rows and learns nothing; an expense type never lands on a deposit row
     const same = await page.evaluate(() => {
       const S = CC.app.state, dep = S.rows.find((r) => r.kind === 'deposit' && r.desc), before = JSON.stringify(S.settings.learned);

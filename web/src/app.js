@@ -27,6 +27,7 @@
     rows: [],               // OutRow + {fid, idx, user, excluded, ocrText, ocrClean}
     filter: "pending",
     sort: null,             // {key, dir: 1|-1} from a review-table header click; null = file order
+    balSort: null,          // the same for the 帳戶餘額 table; null = statement order
     cursor: null,
     open: new Set(),        // expanded row ids
     openFiles: new Set(),
@@ -79,6 +80,22 @@
       .sort((a, b) => (num ? (a[1] || 0) - (b[1] || 0) : collator.compare(String(a[1] ?? ""), String(b[1] ?? ""))) * s.dir || a[2] - b[2])
       .map((x) => x[0]);
   }
+  /* 帳戶餘額 sort: same cycle as the review table; a missing number (—) stays last whichever way */
+  const BAL_STATUS_ORDER = { bad: 0, ok: 1, balance: 2 };
+  const BAL_KEYS = {
+    bank: (x) => x.bank, account: (x) => x.account, ccy: (x) => x.ccy, status: (x) => BAL_STATUS_ORDER[x.status],
+    opening: (x) => x.opening, in: (x) => (x.count ? x.inAmt : null), out: (x) => (x.count ? x.outAmt : null), closing: (x) => x.closing,
+  };
+  function sortedBalances(list) {
+    const s = S.balSort; if (!s || !BAL_KEYS[s.key]) return list;
+    const key = BAL_KEYS[s.key];
+    return list.map((x, i) => [x, key(x), i]).sort((a, b) => {
+      if (a[1] == null || b[1] == null) return (a[1] == null) - (b[1] == null) || a[2] - b[2];
+      const c = typeof a[1] === "number" ? a[1] - b[1] : collator.compare(String(a[1]), String(b[1]));
+      return c * s.dir || a[2] - b[2];
+    }).map((x) => x[0]);
+  }
+
   function setSort(key) {
     const s = S.sort;
     S.sort = !s || s.key !== key ? { key, dir: 1 } : s.dir === 1 ? { key, dir: -1 } : null;
@@ -639,7 +656,11 @@
     const bad = b.filter((x) => x.status === "bad").length;
     $("#bal-title").textContent = `帳戶餘額（${b.length} 個帳戶${bad ? "，" + bad + " 個不符" : ""}）`;
     $("#btn-bal").textContent = `複製餘額（${b.length}）`;
-    $("#bal-body").innerHTML = b.map((x) => `<tr${x.status === "bad" ? ' class="bad"' : ""} title="${esc(x.issue)}"><td>${esc(x.bank)}</td><td>${esc(x.account)}</td><td>${esc(x.ccy)}</td>
+    doc.querySelectorAll("#bal-head [data-bsort]").forEach((h) => {
+      if (S.balSort && S.balSort.key === h.dataset.bsort) h.parentElement.setAttribute("aria-sort", S.balSort.dir === 1 ? "ascending" : "descending");
+      else h.parentElement.removeAttribute("aria-sort");
+    });
+    $("#bal-body").innerHTML = sortedBalances(b).map((x) => `<tr${x.status === "bad" ? ' class="bad"' : ""} title="${esc(x.issue)}"><td>${esc(x.bank)}</td><td>${esc(x.account)}</td><td>${esc(x.ccy)}</td>
       <td class="n">${moneyFx(x.opening)}</td><td class="n">${x.count ? moneyFx(x.inAmt) : "—"}</td><td class="n">${x.count ? moneyFx(x.outAmt) : "—"}</td><td class="n">${moneyFx(x.closing)}</td>
       <td>${x.status === "bad" ? "不符" : x.status === "ok" ? "OK" : "只有餘額"}</td></tr>`).join("");
   }
@@ -845,6 +866,12 @@
       if (S.edit) return;
       clearFlash(); setSort(b.dataset.sort);
       if (e.detail) focusTable(); // a mouse click: keep the arrow keys / T / E on the rows (keyboard users stay on the header)
+    });
+    $("#bal-head").addEventListener("click", (e) => {
+      const h = e.target.closest("[data-bsort]"); if (!h) return;
+      const s = S.balSort, key = h.dataset.bsort;
+      S.balSort = !s || s.key !== key ? { key, dir: 1 } : s.dir === 1 ? { key, dir: -1 } : null;
+      renderBalances();
     });
     $("#filter").addEventListener("click", (e) => {
       const b = e.target.closest("[data-filter]"); if (!b) return;

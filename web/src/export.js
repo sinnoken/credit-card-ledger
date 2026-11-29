@@ -223,6 +223,7 @@
         if (b.status === "bad") for (let i = 1; i <= E.BAL_HEAD.length; i++) r.getCell(i).fill = fill(E.FILL_BAD);
       }
       E.BAL_WIDTHS.forEach((w, i) => { wl.getColumn(i + 1).width = w; });
+      wl.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: E.BAL_HEAD.length } }; // 表頭的篩選鈕：在 Excel 裡也能排序
     }
     const buf = await wb.xlsx.writeBuffer();
     // Node returns a Buffer; normalise to an exact ArrayBuffer
