@@ -61,7 +61,7 @@
     return out;
   };
   /** Payslip earnings pick from 收入類型 and stay on 收入; every other row picks an expense type. */
-  /** Payslip deductions may also pick a 轉入銀行 (→ 轉帳 sheet); a bank deposit-statement row picks 存款 / 提款 / 轉帳. */
+  /** Payslip deductions may also pick a 轉入銀行 (→ 轉帳 sheet). */
   const typesFor = (r) => (r && r.kind === "income" ? CC.payslip.incomeTypes(S.settings).map((t) => [t, "收入"])
     : r && r.kind === "deduct" ? allTypes().concat(CC.payslip.bankTargets(S.settings).map((t) => [t, "轉帳"])) : allTypes());
   const sheetFor = (r, type) => CC.payslip.sheetFor(r, type, S.settings);
@@ -402,7 +402,8 @@
       const open = S.openFiles.has(f.id) || f.status === "pw";
       const bank = f.bank ? f.bank.name : "";
       const date = f.st ? ymd(f.st.closing) : "—";
-      const cnt = f.count != null ? f.count + " 筆" : "—";
+      // a deposit statement has no rows of its own: count its accounts
+      const cnt = f.kind === "deposit" && f.st ? f.st.accounts.length + " 個帳戶" : f.count != null ? f.count + " 筆" : "—";
       let more = "";
       if (open) {
         if (f.st && f.kind === "payslip") {
@@ -417,7 +418,7 @@
           more += acctTable(f);
           for (const a of f.st.accounts) {
             const r = CC.deposit.reconcileAccount(a);
-            if (!r.ok) more += `<p class="file-err">${esc(CC.deposit.accountName(f.bank.id, f.bank.name, a, S.settings))}：${esc(r.issue || "核對不符")}，這份的明細會標紅，請對照對帳單。</p>`;
+            if (!r.ok) more += `<p class="file-err">${esc(CC.deposit.accountName(f.bank.id, f.bank.name, a, S.settings))}：${esc(r.issue || "核對不符")}，帳戶餘額會標不符，請對照對帳單。</p>`;
           }
         } else if (f.st) {
           const rc = f.rec || {};
@@ -780,7 +781,7 @@
       if (!p) return fallback();
       p.then(() => {
         box.hidden = true; S.exported = true;
-        msg("#export-msg", bal ? `已複製${sheet} ${rows.length} 筆（含標題列），貼到任一空白工作表對照；帳本本身沒有這張表。`
+        msg("#export-msg", bal || sum ? `已複製${sheet} ${rows.length} 筆（含標題列），貼到任一空白工作表對照；帳本本身沒有這張表。`
           : `已複製${sheet} ${rows.length} 筆（含標題列），貼到活頁簿「${CC.settings.sheetLabel(sheet)}」工作表。`, "ok");
         renderSteps();
       }, fallback);
@@ -789,7 +790,8 @@
 
   function renderSteps() {
     const ran = S.files.length > 0 && S.files.every((f) => DONE.has(f.status)) && !S.busy;
-    const reviewed = ran && S.rows.length > 0 && !S.rows.some(isPending);
+    // balances alone (deposit statements) have nothing to confirm: step 2 is done once they are read
+    const reviewed = ran && (S.rows.length > 0 || balanceLines().length > 0) && !S.rows.some(isPending);
     const st = [ran, reviewed, S.exported];
     const cur = !ran ? 1 : !reviewed && !S.exported ? 2 : 3;
     doc.querySelectorAll("#steps li").forEach((li, i) => {

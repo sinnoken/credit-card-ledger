@@ -80,6 +80,12 @@ const payload = (f, mimeType) => ({ name: path.basename(f), mimeType, buffer: fs
     const bal = await page.evaluate(() => CC.deposit.balanceRows(CC.app.state.files.filter((f) => f.kind === 'deposit'), CC.app.state.settings));
     ok(bal.length >= 20 && bal.every((b) => b.status !== 'bad'), `account balances: ${bal.length} accounts, none flagged`);
     ok(await page.evaluate(() => CC.app.state.rows.length) === 0, 'deposit statements give balances only: no rows in the review table or 轉帳');
+    const depUi = await page.evaluate(() => ({
+      counts: [...document.querySelectorAll('#file-list li.file .fcount')].map((x) => x.textContent),
+      step2: document.querySelectorAll('#steps li')[1].classList.contains('done'), current: [...document.querySelectorAll('#steps li')].findIndex((li) => li.classList.contains('current')) + 1,
+    }));
+    ok(depUi.counts.length && depUi.counts.every((c) => /^\d+ 個帳戶$/.test(c)) && depUi.step2 && depUi.current === 3,
+      `deposit-only: each file shows its accounts (${depUi.counts.join('、')}), step 2 is done and step 3 is current`);
     ok(await page.evaluate(() => document.getElementById('s3').dataset.folded === '0') && !(await page.isHidden('#btn-bal')), 'step 3 is open with 複製餘額 once balances exist');
     // 帳戶餘額 header sort: 月底 ascending → descending → statement order; a missing value stays last; aria-sort on the sorted column only
     const balCol = () => page.$$eval('#bal-body tr', (l) => l.map((tr) => tr.children[6].textContent));

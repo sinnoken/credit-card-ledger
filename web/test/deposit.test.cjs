@@ -199,6 +199,12 @@ const st = { bank: 'xbk', closing: '2026-10-31', accounts: [twd, usd, only] };
     assert.deepStrictEqual([all.accounts, all.bad, all.twd, all.fxTwd, all.total, all.missing], [7, 1, 1500.5, 620, 2120.5, ['外幣']]);
   });
 
+  await t('bankRows: two months of one account count once, the latest month; another account of an older month still counts', () => {
+    const L = (no, month, closing) => ({ bank: '甲銀行', bankId: 'a', no, ccy: 'TWD', closing, status: 'ok', month });
+    const [a] = D.bankRows([L('123***9', '2026-09', 100), L('1234569', '2026-10', 150), L('555***1', '2026-09', 7)], {});
+    assert.deepStrictEqual([a.accounts, a.twd, a.total], [2, 157, 157]);   // 123***9 = 1234569: only October; 555***1 has only September
+  });
+
   await t('export 銀行彙整: TSV and sheet, one line per bank, 總計 last, the rate and its source on every line', async () => {
     const L = (bankId, ccy, closing, status = 'ok') => ({ bank: bankId === 'a' ? '甲銀行' : '乙銀行', bankId, ccy, closing, status });
     const fubon = { name: 'f.pdf', bank: { id: 'fubon', name: '台北富邦' }, st: { closing: '2026-10-31', accounts: [], rates: { USD: 30 } } };

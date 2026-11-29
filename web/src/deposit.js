@@ -136,7 +136,9 @@
    */
   D.bankRows = (lines, rates) => {
     const out = [], by = new Map();
-    for (const l of lines || []) {
+    // a balance is a point in time: of one account's months (two statements a month apart) only the latest counts
+    const later = (l) => (lines || []).some((x) => x !== l && x.bankId === l.bankId && x.ccy === l.ccy && String(x.month || "") > String(l.month || "") && D.sameNo(x.no, l.no));
+    for (const l of (lines || []).filter((x) => !later(x))) {
       let b = by.get(l.bankId);
       if (!b) { b = { bank: l.bank, bankId: l.bankId, accounts: 0, bad: 0, twd: 0, fx: [], fxTwd: 0, total: 0, missing: [] }; by.set(l.bankId, b); out.push(b); }
       b.accounts++;

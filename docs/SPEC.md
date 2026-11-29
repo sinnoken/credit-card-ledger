@@ -160,10 +160,10 @@ CC.deposit.sameNo(a, b)                    // each '*'/'X' is one digit: 400100*
 CC.deposit.accountName(bankId, bankName, account, settings) → 帳戶名稱   // settings.accounts[key] (a name for the masked number also finds the full one) or '<銀行><尾碼>' (+'(USD)' unless TWD)
 CC.deposit.DEFAULT_RATES = { USD, EUR, JPY, GBP, AUD, CAD, CHF, HKD, SGD, NZD, SEK, THB, ZAR, CNY }   // rough TWD per unit, last resort, shown as 預設（約略）
 CC.deposit.rates(ccys, files, settings) → { CCY: { rate, src:'fubon'|'settings'|'default', month? } }   // latest 富邦 statement printing it, else settings.rates, else default; none for TWD/外幣/unknown
-CC.deposit.balanceRows(files, settings) → [{bank, account, no, kind, ccy, opening, inAmt, outAmt, closing, count, status:'ok'|'bad'|'balance', issue, file}]
+CC.deposit.balanceRows(files, settings) → [{bank, bankId, account, no, kind, ccy, opening, inAmt, outAmt, closing, count, status:'ok'|'bad'|'balance', issue, file, month:'YYYY-MM'}]
 // the same account in two statements (bank, currency, sameNo) is one line: the one with transactions wins; two different closing balances make it 'bad'
 CC.deposit.bankRows(lines, rates) → [{bank, bankId, accounts, bad, twd, fx:[{ccy, amount, rate, src, month?, twd}], fxTwd, total, missing:[ccy]}]
-// per bank: TWD closings summed; each foreign currency summed in its own unit and converted at rates[ccy]; a currency without a rate is in missing, never in total
+// per bank, the latest month of each account only (a balance is a point in time): TWD closings summed; each foreign currency summed in its own unit and converted at rates[ccy]; a currency without a rate is in missing, never in total
 CC.deposit.bankTotal(rows) → {accounts, bad, twd, fxTwd, total, missing}   // the 總計 line
 CC.deposit.rateSrc(x) / rateText(fx)   // '台北富邦 2026-10 月底買匯' | '設定' | '預設，約略' | '缺匯率'
 CC.exporter.balanceTSV(rows) / bankSumTSV({rows, total}) / toXlsx(rows, checks, balances, sums)   // 帳戶餘額: one line per account; 銀行彙整: one per bank, 總計 last, rates named
