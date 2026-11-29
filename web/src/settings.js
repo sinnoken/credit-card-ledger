@@ -71,11 +71,7 @@
     bankTargets: [],
     // account = 收入形式 / 消費方式 of payslip rows; companies: [{name, keys:[...], account?}] matched in the e-mail
     payslip: { account: "", companies: [] },
-    ocrFix: [
-      ["P i", "Pi"], ["Pi一", "Pi－"], ["支付遭", "支付連"], ["中油一", "中油－"], ["回馈", "回饋"],
-      ["一國内", "－國內"], ["國内", "國內"], ["转帐", "轉帳"], ["帐", "帳"], ["费", "費"], ["缴", "繳"],
-      ["连", "連"], ["拍卖", "拍賣"], ["連二", "連＿"], ["连二", "連＿"],
-    ],
+    ocrFix: CC.ocr.DEFAULT_FIX.map((p) => p.slice()),
   });
 
   const clone = (o) => JSON.parse(JSON.stringify(o));

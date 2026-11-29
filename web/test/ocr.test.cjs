@@ -15,11 +15,18 @@ const BANKS = {
 
 // ---- Node side: module loads without a DOM; cleanup works ----
 require(path.join(ROOT, 'src/core.js'));
+require(path.join(ROOT, 'src/s2t.js'));
 require(path.join(ROOT, 'src/ocr.js'));
 const CC = globalThis.CC;
 assert.strictEqual(CC.ocr.cleanup(' 转帐费 连二 ', CC.ocr.DEFAULT_FIX), '轉帳費 連＿');
 assert.strictEqual(CC.ocr.cleanup('P i一國内'), 'Pi－國內');
-assert.ok(CC.ocr.DEFAULT_FIX.length === 15);
+// Simplified readings become Traditional before the fix list; valid Traditional characters stay as read
+assert.strictEqual(CC.ocr.cleanup('现金回馈一國内(1%)'), '現金回饋－國內(1%)');
+assert.strictEqual(CC.ocr.cleanup('网购优惠 着 发票'), '網購優惠 著 發票');
+assert.strictEqual(CC.ocr.cleanup('里程 后台 干洗 余额 筱'), '里程 后台 干洗 余額 筱');
+// a fix list saved before the table (simplified on the left) still applies
+assert.strictEqual(CC.ocr.cleanup('支付遭 一國内', [['一國内', '－國內'], ['支付遭', '支付連']]), '支付連 －國內');
+assert.ok(CC.s2t.size > 1500 && CC.ocr.DEFAULT_FIX.length === 6);
 
 // idbOpen: success arriving after onblocked must close the orphaned connection
 {

@@ -5,7 +5,7 @@ const assert = require('assert');
 
 globalThis.pdfjsLib = globalThis.pdfjsLib || {}; // not needed here; skips pdf.js load in node_env
 globalThis.ExcelJS = require(path.join(__dirname, '../vendor/exceljs.min.js'));
-const CC = require('./node_env.cjs')(['core.js', 'settings.js', 'classify.js', 'export.js', 'fold.js']);
+const CC = require('./node_env.cjs')(['core.js', 's2t.js', 'ocr.js', 'settings.js', 'classify.js', 'export.js', 'fold.js']);
 
 const { FIX, need } = require('./private.cjs');
 // Private fixtures (gitignored): the Python reference output, the owner's workbook and settings JSON.
@@ -62,7 +62,7 @@ const toAB = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
     assert.ok(s.rules.every((r) => s.fixedTypes.includes(r.type) || s.floatingTypes.includes(r.type)), 'rule types are known types');
     assert.strictEqual(s.fixedTypes.length, 21);
     assert.strictEqual(s.floatingTypes.length, 24);
-    assert.deepStrictEqual(s.ocrFix.slice(-2), [['連二', '連＿'], ['连二', '連＿']]);
+    assert.deepStrictEqual(s.ocrFix, CC.ocr.DEFAULT_FIX); // one list: the OCR module's
     assert.strictEqual(S.save(s), false);
   });
 

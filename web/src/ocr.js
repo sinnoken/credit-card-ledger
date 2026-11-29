@@ -6,24 +6,23 @@
  *        stages: 'cache' (IndexedDB lookup) · 'download' (bytes of rec.onnx.b64.txt) · 'init' (ort session) · 'ready'
  *        rejects Error(中文) with .code: 'network' | 'model' | 'unsupported'
  *   CC.ocr.recognize(pdfPage, [{y,x0,x1}]) -> Promise<[{text, conf, crop}]>  (PDF points, y = line centre)
- *   CC.ocr.cleanup(text, fixList = DEFAULT_FIX) -> string
+ *   CC.ocr.cleanup(text, fixList = DEFAULT_FIX) -> string   (needs CC.s2t from s2t.js)
  */
 (function (g) {
   "use strict";
   const CC = (g.CC = g.CC || {});
   const O = (CC.ocr = {});
 
-  // Python OCR_FIX (convert_reference.py) + 連二 → 連＿
+  // Misreadings that are not a Simplified form (those go through CC.s2t): 一 read for －, 遭 for 連, 二 for ＿
   O.DEFAULT_FIX = [
-    ["P i", "Pi"], ["Pi一", "Pi－"], ["支付遭", "支付連"], ["中油一", "中油－"], ["回馈", "回饋"],
-    ["一國内", "－國內"], ["國内", "國內"], ["转帐", "轉帳"], ["帐", "帳"], ["费", "費"], ["缴", "繳"],
-    ["连", "連"], ["拍卖", "拍賣"], ["連二", "連＿"], ["连二", "連＿"],
+    ["P i", "Pi"], ["Pi一", "Pi－"], ["支付遭", "支付連"], ["中油一", "中油－"], ["一國內", "－國內"], ["連二", "連＿"],
   ];
 
-  /** Apply [from, to] replacements in order (every occurrence), then trim. */
+  /** Simplified → Traditional, then the [from, to] replacements in order (every occurrence), then trim.
+   *  The left side goes through s2t too, so a list saved with Simplified entries (["一國内", …]) still matches. */
   O.cleanup = (text, fixList) => {
-    let t = String(text == null ? "" : text);
-    for (const [a, b] of fixList || O.DEFAULT_FIX) if (a) t = t.split(a).join(b);
+    let t = CC.s2t(text);
+    for (const [a, b] of fixList || O.DEFAULT_FIX) if (a) t = t.split(CC.s2t(a)).join(b);
     return t.trim();
   };
 
