@@ -2,7 +2,8 @@
  * A statement is one file with several accounts (bank + account no.). Each account carries its opening and
  * closing balance and, when the bank prints them, the month's transactions with the running balance. Accounts with
  * transactions are checked (opening + in − out = closing, every running balance follows); accounts that only carry a
- * balance are listed and not checked. Currencies stay as printed (a USD account is in USD).
+ * balance are listed and not checked. Currencies stay as printed (a USD account is in USD). The transactions are read to check
+ * the balances, never exported: the money they move is already in the ledger through the payslips and card bills.
  * Bank parsers live in dep_<bank>.js and register themselves with D.register.
  */
 (function (g) {
@@ -13,8 +14,6 @@
   const num = (v) => typeof v === "number" && Number.isFinite(v);
   const nows = (s) => String(s || "").replace(/\s+/g, "").toLowerCase();
 
-  /** 存/提/轉 values of the ledger's Bank sheet. */
-  D.DIRS = ["存款", "提款", "轉帳"];
   D.TWD = "TWD";
 
   /* ------------------------------ registry ------------------------------ */
@@ -107,25 +106,6 @@
       total += a.rows.reduce((s, r) => s + r.amount, 0); expect += a.closing - a.opening;
     }
     return { total: round2(total), expect: round2(expect), ok: !!(st.accounts || []).length && accounts.every((x) => x.ok), accounts };
-  };
-
-  /* ------------------------------ output rows ------------------------------ */
-  /** OutRow[] for the 轉帳 sheet: one per transaction, amount positive, type = 存款 | 提款 (editable to 轉帳). */
-  D.process = (st, src, s, file) => {
-    const X = CC.exporter, out = [];
-    let k = 0;
-    for (const a of st.accounts || []) {
-      const card = D.accountName(src.id, src.name, a, s);
-      for (const r of a.rows || []) {
-        out.push({
-          id: (file || "deposit") + "#" + k++, file: file || "", bank: src.id, sheet: X ? X.BANK_SHEET : "轉帳",
-          date: r.date || null, type: r.amount >= 0 ? "存款" : "提款", desc: String(r.desc || "").trim(), descRaw: String(r.desc || "").trim(),
-          card, inst: null, amount: round2(Math.abs(r.amount)), kind: "deposit", ccy: a.ccy || D.TWD, bal: num(r.balance) ? r.balance : null,
-          guess: false, ocr: !!r.ocr, confirmed: false, crop: null,
-        });
-      }
-    }
-    return out;
   };
 
   /* ------------------------------ balances ------------------------------ */

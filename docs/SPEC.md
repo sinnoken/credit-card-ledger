@@ -147,9 +147,9 @@ Bank deposit statements (存款／綜合對帳單): one file, several accounts. 
 ```
 Statement = { bank:id, closing:iso, accounts:[Account], warn?:string }
 Account   = { no, kind, ccy:'TWD'|'USD'|…|'外幣', opening:number|null, closing:number|null,
-              rows:[{ date:iso, desc, amount:+in/−out, balance:number|null, rate?, note?, ocr?:{page,y,x0,x1} }] }   // currency as printed, never converted;
-              // '外幣' = a foreign account whose currency the layout does not give (中信: the currency is a picture); ocr = where the description is a picture:
-              // app.js reads it with CC.ocr like a card statement's, and the output row stays unconfirmed until the user checks it
+              rows:[{ date:iso, desc, amount:+in/−out, balance:number|null, rate?, note? }] }   // currency as printed, never converted;
+              // '外幣' = a foreign account whose currency the layout does not give (中信: the currency is a picture).
+              // rows only check the balances: a deposit statement has no output rows (its money is already in the payslips and card bills)
 CC.deposit.register({ id, name, keys:[text only this bank's deposit statements carry], parse(read) → Statement })
 CC.deposit.detect(read) → parser | null      // most keys wins; a tie or no key is null (never a guess); runs before CC.banks.detect
 CC.deposit.reconcileAccount(a) → { ok, checked, issue? }   // opening + rows = closing and every running balance follows; no rows → only opening = closing
@@ -157,7 +157,6 @@ CC.deposit.reconcile(st) → { total, expect, ok, accounts:[{no, ok, checked, is
 CC.deposit.accountKey(bankId, no, ccy) → '<bankId>:<no as printed>' (+'|<ccy>' unless TWD: one number can hold several currencies)
 CC.deposit.sameNo(a, b)                    // each '*'/'X' is one digit: 400100***277 ≈ 400100522277 when every visible character agrees
 CC.deposit.accountName(bankId, bankName, account, settings) → 帳戶名稱   // settings.accounts[key] (a name for the masked number also finds the full one) or '<銀行><尾碼>' (+'(USD)' unless TWD)
-CC.deposit.process(st, bank, settings, file) → OutRow[]    // sheet 轉帳, kind 'deposit', type 存款|提款 (user may set 轉帳), amount positive, ccy, bal
 CC.deposit.balanceRows(files, settings) → [{bank, account, no, kind, ccy, opening, inAmt, outAmt, closing, count, status:'ok'|'bad'|'balance', issue, file}]
 // the same account in two statements (bank, currency, sameNo) is one line: the one with transactions wins; two different closing balances make it 'bad'
 CC.exporter.balanceTSV(rows) / toXlsx(rows, checks, balances)   // 帳戶餘額: one line per account; 轉帳 columns 存/提/轉 = type, 轉入銀行 empty for deposit rows

@@ -60,9 +60,9 @@
   };
   /** Payslip earnings pick from 收入類型 and stay on 收入; every other row picks an expense type. */
   /** Payslip deductions may also pick a 轉入銀行 (→ 轉帳 sheet); a bank deposit-statement row picks 存款 / 提款 / 轉帳. */
-  const typesFor = (r) => (r && r.kind === "deposit" ? CC.deposit.DIRS.map((t) => [t, "轉帳"]) : r && r.kind === "income" ? CC.payslip.incomeTypes(S.settings).map((t) => [t, "收入"])
+  const typesFor = (r) => (r && r.kind === "income" ? CC.payslip.incomeTypes(S.settings).map((t) => [t, "收入"])
     : r && r.kind === "deduct" ? allTypes().concat(CC.payslip.bankTargets(S.settings).map((t) => [t, "轉帳"])) : allTypes());
-  const sheetFor = (r, type) => (r && r.kind === "deposit" ? CC.exporter.BANK_SHEET : CC.payslip.sheetFor(r, type, S.settings));
+  const sheetFor = (r, type) => CC.payslip.sheetFor(r, type, S.settings);
   const errMsg = (e) => (e && (e.message || e.code)) || String(e);
   function saveSettings() { try { CC.settings.save(S.settings); } catch (e) { /* storage blocked: keep in memory */ } }
 
@@ -149,7 +149,6 @@
     f.st.rows = f.st.accounts.flatMap((a) => a.rows || []); // the generic row bookkeeping (build) reads st.rows
     f.rec = CC.deposit.reconcile(f.st);
     f.buf = null; f.file = null;
-    if (f.st.rows.some((r) => r.ocr)) { f.read = read; f.status = "ocr"; f.ocrDone = false; return; } // 摘要是圖片：和信用卡一樣交給文字辨識
     freeDoc(f);
     build(f);
   }
@@ -263,7 +262,8 @@
     const edits = f.edits || (f.edits = {});
     for (const o of S.rows) if (o.fid === f.id) edits[o.id] = { confirmed: o.confirmed, excluded: o.excluded, user: o.user };
     let out;
-    try { out = (f.kind === "payslip" ? CC.payslip : f.kind === "deposit" ? CC.deposit : CC.classify).process(f.st, f.bank, S.settings, f.name) || []; }
+    // a deposit statement gives balances only (帳戶餘額): its transactions would count twice next to the payslips and card bills
+    try { out = f.kind === "deposit" ? [] : (f.kind === "payslip" ? CC.payslip : CC.classify).process(f.st, f.bank, S.settings, f.name) || []; }
     catch (e) { f.status = "error"; f.error = "分類失敗：" + errMsg(e); out = []; }
     const kept = [];
     f.st.rows.forEach((r, i) => { if (!CC.classify.isPayment(r.desc, r.amount)) kept.push(i); });
@@ -351,7 +351,6 @@
     const key = U.norm(r.desc); let n = 0;
     for (const x of S.rows) {
       if (U.norm(x.desc) !== key) continue;
-      if ((x.kind === "deposit") !== (r.kind === "deposit")) continue; // 存款 / 提款 / 轉帳 stay among deposit rows; an expense type never lands on one
       if ((x.kind === "income") !== (r.kind === "income")) continue; // an income type never lands on an expense row
       if (r.sheet === CC.exporter.BANK_SHEET && x.kind !== "deduct") continue; // a 轉入銀行 only fits payslip deductions
       x.type = r.type; x.guess = false; x.sheet = sheetFor(x, r.type);
@@ -359,11 +358,9 @@
       if (!x.ocr || x === r) x.confirmed = true;
       n++;
     }
-    if (r.kind !== "deposit") { // what is learned classifies card and payslip rows; 存款 / 提款 / 轉帳 are not types of those
-      try { S.settings = CC.settings.learn(S.settings, r.desc, r.type) || S.settings; } catch (e) { /* ignore */ }
-      saveSettings();
-    }
-    S.flash = r.kind === "deposit" ? `已套用「${r.type}」到 ${n} 筆（只有這次，存款列不會記住）。` : `已套用「${r.type}」到 ${n} 筆，之後同樣的摘要也會這樣分。`;
+    try { S.settings = CC.settings.learn(S.settings, r.desc, r.type) || S.settings; } catch (e) { /* ignore */ }
+    saveSettings();
+    S.flash = `已套用「${r.type}」到 ${n} 筆，之後同樣的摘要也會這樣分。`;
     renderReview(); renderSettings(); focusTable();
   }
 
@@ -474,7 +471,7 @@
     const descCell = ed === "desc"
       ? `<input class="edit" id="edit-desc" value="${esc(r.desc)}" aria-label="摘要" autocomplete="off">`
       : `<button type="button" class="cell" data-act="desc" title="改摘要（E）">${esc(r.desc)}</button>`;
-    const amt = r.kind === "deposit" ? r.amount : Math.round(r.amount); // a USD row keeps its cents
+    const amt = Math.round(r.amount);
     let h = `<tr class="${cls}" data-id="${r.id}" aria-selected="${cur}">
       <td class="c-x"><button type="button" class="xbtn" data-act="expand" aria-expanded="${open}" aria-label="展開">▶</button></td>
       <td class="c-date">${ymd(r.date)}</td>

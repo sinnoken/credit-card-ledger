@@ -28,7 +28,7 @@
   E.BANK_HEAD = ["帳戶名稱", "日期", "摘要", "存/提/轉", "轉入銀行", "金額", "手續費"];
   E.BANK_WIDTHS = [12, 11, 30, 9, 18, 10, 8];
   E.TRANSFER = "轉帳";
-  // bank deposit statements: one line per account (opening, in, out, closing); the transactions themselves go to 轉帳
+  // bank deposit statements: one line per account (opening, in, out, closing); their transactions are not exported (they would count twice)
   E.BAL_SHEET = "帳戶餘額";
   E.BAL_HEAD = ["銀行", "帳戶", "幣別", "月初餘額", "存入合計", "支出合計", "月底餘額", "核對", "筆數", "來源"];
   E.BAL_WIDTHS = [12, 22, 7, 14, 14, 14, 14, 12, 7, 36];
@@ -128,15 +128,11 @@
     return lines.join("\n");
   };
 
-  /** 存/提/轉 and 轉入銀行 of a 轉帳 row: a payslip deduction is a 轉帳 whose type is the target bank; a deposit-statement row's type is 存款 / 提款 / 轉帳. */
-  const bankDir = (x) => (x.kind === "deposit" ? x.type : E.TRANSFER);
-  const bankTarget = (x) => (x.kind === "deposit" ? "" : x.type);
-
-  /** 轉帳 (payslip deductions moved to another account, bank deposits and withdrawals) as TSV, same columns and order as the sheet. */
+  /** 轉帳 (payslip deductions moved to another account) as TSV, same columns and order as the sheet. */
   E.bankTSV = (rows) => {
     const lines = [E.BANK_HEAD.join("\t")];
     for (const x of E.sortRows(rows || []))
-      lines.push([E.textCell(x.card), E.slashDate(x.date), E.textCell(x.desc), E.textCell(bankDir(x)), E.textCell(bankTarget(x)), amountCell(x.amount), ""].join("\t"));
+      lines.push([E.textCell(x.card), E.slashDate(x.date), E.textCell(x.desc), E.TRANSFER, E.textCell(x.type), amountCell(x.amount), ""].join("\t"));
     return lines.join("\n");
   };
 
@@ -208,7 +204,7 @@
       const wk = wb.addWorksheet(E.BANK_SHEET, { views: [{ state: "frozen", xSplit: 0, ySplit: 1, topLeftCell: "A2" }] });
       wk.addRow(E.BANK_HEAD).eachCell((c) => { c.font = { bold: true }; });
       for (const x of E.sortRows(bank)) {
-        const r = wk.addRow([x.card, E.toDate(x.date), x.desc, bankDir(x), bankTarget(x) || null, x.amount, null]);
+        const r = wk.addRow([x.card, E.toDate(x.date), x.desc, E.TRANSFER, x.type, x.amount, null]);
         r.getCell(2).numFmt = "yyyy/m/d";
         if (x.guess && !x.confirmed) r.getCell(5).fill = fill(E.FILL_GUESS);
       }

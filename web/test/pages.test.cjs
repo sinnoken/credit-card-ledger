@@ -70,10 +70,7 @@ const payload = (f, mimeType) => ({ name: path.basename(f), mimeType, buffer: fs
     ok(st.every((x) => x === 'ok'), `${deps.length} deposit statements read and add up (${st.join(',')})`);
     const bal = await page.evaluate(() => CC.deposit.balanceRows(CC.app.state.files.filter((f) => f.kind === 'deposit'), CC.app.state.settings));
     ok(bal.length >= 20 && bal.every((b) => b.status !== 'bad'), `account balances: ${bal.length} accounts, none flagged`);
-    ok(await page.evaluate(() => CC.app.state.rows.filter((r) => r.kind === 'deposit').length) > 0, 'deposit rows reach the 轉帳 sheet');
-    // 中信存款的摘要是圖片：文字辨識要填滿（不是空白，也不是「需人工確認」）
-    const ctbc = await page.evaluate(() => CC.app.state.rows.filter((r) => r.kind === 'deposit' && r.bank === 'ctbc').map((r) => [r.ocr, r.desc]));
-    ok(ctbc.length > 0 && ctbc.every(([o, d]) => o && d && !/需人工確認/.test(d)), `中信存款摘要由 OCR 填入 (${ctbc.length} 筆)`);
+    ok(await page.evaluate(() => CC.app.state.rows.length) === 0, 'deposit statements give balances only: no rows in the review table or 轉帳');
     ok(await page.evaluate(() => document.getElementById('s3').dataset.folded === '0') && !(await page.isHidden('#btn-bal')), 'step 3 is open with 複製餘額 once balances exist');
     // 帳戶餘額 header sort: 月底 ascending → descending → statement order; a missing value stays last; aria-sort on the sorted column only
     const balCol = () => page.$$eval('#bal-body tr', (l) => l.map((tr) => tr.children[6].textContent));
@@ -89,16 +86,6 @@ const payload = (f, mimeType) => ({ name: path.basename(f), mimeType, buffer: fs
     const ordered = (a, dir) => { const v = a.filter((x) => x != null); return v.every((x, i) => !i || (x - v[i - 1]) * dir >= 0) && a.slice(v.length).every((x) => x == null); };
     ok(upAria === 'ascending' && ordered(up, 1) && ordered(down, -1) && JSON.stringify(back) === JSON.stringify(before) && aria === 0,
       `帳戶餘額 sorts by 月底 up, down, then back to statement order (${up.length} rows)`);
-    // 套用到同摘要 on a deposit row stays among deposit rows and learns nothing; an expense type never lands on a deposit row
-    const same = await page.evaluate(() => {
-      const S = CC.app.state, dep = S.rows.find((r) => r.kind === 'deposit' && r.desc), before = JSON.stringify(S.settings.learned);
-      dep.type = '轉帳'; CC.app.applySame(dep.id);
-      const learnedSame = JSON.stringify(S.settings.learned) === before, depType = dep.type;
-      const card = { id: 'x:card', kind: 'purchase', sheet: '浮動', desc: dep.desc, type: '餐飲', card: 'c', amount: 1, guess: false, confirmed: false, fid: dep.fid };
-      S.rows.push(card); CC.app.applySame(card.id); S.rows.pop();
-      return { learnedSame, depType, depAfter: dep.type, dirs: CC.deposit.DIRS };
-    });
-    ok(same.learnedSame && same.depType === '轉帳' && same.dirs.includes(same.depAfter), `套用到同摘要: deposit rows learn nothing and keep 存款/提款/轉帳 (${same.depAfter})`);
   }
   ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close(); srv.close();

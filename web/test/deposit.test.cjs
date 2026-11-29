@@ -60,14 +60,9 @@ const st = { bank: 'xbk', closing: '2026-10-31', accounts: [twd, usd, only] };
     assert.ok(!D.reconcile({ accounts: [] }).ok);                                              // nothing found is not a pass
   });
 
-  await t('process: one 轉帳 row per transaction, amount positive, 存款 / 提款, account name as 帳戶名稱, currency kept', () => {
-    const rows = D.process(st, bank, { accounts: { 'xbk:123456***101': '薪轉戶' } }, 'a.pdf');
-    assert.deepStrictEqual(rows.map((r) => [r.card, r.date, r.type, r.amount, r.ccy, r.kind, r.sheet]), [
-      ['薪轉戶', '2026-10-05', '存款', 500, 'TWD', 'deposit', '轉帳'],
-      ['薪轉戶', '2026-10-20', '提款', 250, 'TWD', 'deposit', '轉帳'],
-      ['範例銀行321(USD)', '2026-10-09', '提款', 9.5, 'USD', 'deposit', '轉帳']]);
-    assert.strictEqual(new Set(rows.map((r) => r.id)).size, 3);
-    assert.ok(rows.every((r) => /^a\.pdf#\d+$/.test(r.id) && r.guess === false && r.bal != null));
+  await t('accountName: own name from settings (masked number matches), else bank + tail, currency suffix unless TWD', () => {
+    const s = { accounts: { 'xbk:123456***101': '薪轉戶' } };
+    assert.deepStrictEqual(st.accounts.map((a) => D.accountName(bank.id, bank.name, a, s)), ['薪轉戶', '範例銀行321(USD)', '範例銀行777']);
   });
 
   await t('balanceRows: opening, in, out, closing per account with ok / bad / balance-only', () => {
@@ -133,16 +128,11 @@ const st = { bank: 'xbk', closing: '2026-10-31', accounts: [twd, usd, only] };
     D.list.length = 0;
   });
 
-  await t('export: 轉帳 TSV and xlsx carry 存款 / 提款 for deposit rows and 轉帳 + 轉入銀行 for payslip rows; 繳費 ignores deposit files', async () => {
-    const dep = D.process(st, bank, {}, 'a.pdf');
+  await t('export: deposit statements give no 轉帳 or 繳費 rows (they would count twice); 帳戶餘額 TSV and sheet, one line per account', async () => {
+    assert.ok(!('process' in D), 'a deposit statement has no output rows');
     const slip = { card: '薪轉戶', date: '2026-10-31', desc: '儲蓄提存', type: '儲蓄帳戶', amount: 1000, kind: 'deduct', sheet: '轉帳' };
-    const tsv = E.bankTSV(dep.concat([slip])).split('\n').map((l) => l.split('\t'));
-    assert.deepStrictEqual(tsv[0], E.BANK_HEAD);
-    const by = (acct, desc) => tsv.find((c) => c[0] === acct && c[2] === desc);
-    assert.deepStrictEqual(by('範例銀行101', '薪資'), ['範例銀行101', '2026/10/5', '薪資', '存款', '', '500', '']);
-    assert.deepStrictEqual(by('範例銀行101', 'ATM 提款'), ['範例銀行101', '2026/10/20', 'ATM 提款', '提款', '', '250', '']);
-    assert.deepStrictEqual(by('範例銀行321(USD)', '手續費').slice(3, 6), ['提款', '', '9.5']);
-    assert.deepStrictEqual(by('薪轉戶', '儲蓄提存'), ['薪轉戶', '2026/10/31', '儲蓄提存', '轉帳', '儲蓄帳戶', '1000', '']);
+    const tsv = E.bankTSV([slip]).split('\n').map((l) => l.split('\t'));  // the 轉帳 sheet stays the payslips' own
+    assert.deepStrictEqual(tsv, [E.BANK_HEAD, ['薪轉戶', '2026/10/31', '儲蓄提存', '轉帳', '儲蓄帳戶', '1000', '']]);
     assert.deepStrictEqual(E.payRows([{ file: 'a.pdf', bank: 'xbk', cur: 500, kind: 'deposit' }]), []);
     // the balance table
     const bals = D.balanceRows([{ name: 'a.pdf', bank, st }], {});
@@ -151,13 +141,13 @@ const st = { bank: 'xbk', closing: '2026-10-31', accounts: [twd, usd, only] };
     assert.deepStrictEqual(btsv[1], ['範例銀行', '範例銀行101', 'TWD', '1000', '500', '250', '1250', 'OK', '2', 'a.pdf']);
     assert.deepStrictEqual(btsv[3], ['範例銀行', '範例銀行777', 'TWD', '', '0', '0', '2500000', '只有餘額', '0', 'a.pdf']);
     // the xlsx round-trips both sheets
-    const buf = await E.toXlsx(dep, [], bals);
+    const buf = await E.toXlsx([], [], bals);
     const wb = new ExcelJS.Workbook(); await wb.xlsx.load(buf);
-    const wk = wb.getWorksheet('轉帳'), wl = wb.getWorksheet(E.BAL_SHEET);
-    assert.deepStrictEqual([wk.getRow(2).getCell(4).value, wk.getRow(2).getCell(5).value, wk.getRow(2).getCell(6).value], ['存款', null, 500]);
+    const wl = wb.getWorksheet(E.BAL_SHEET);
+    assert.ok(!wb.getWorksheet('轉帳'), 'no 轉帳 sheet from balances alone');
     assert.deepStrictEqual([wl.getRow(1).getCell(2).value, wl.getRow(2).getCell(2).value, wl.getRow(2).getCell(7).value], ['帳戶', '範例銀行101', 1250]);
     assert.ok(/^A1:J1$/.test(String(wl.autoFilter)), 'the 帳戶餘額 header carries Excel filter buttons (sort in Excel): ' + JSON.stringify(wl.autoFilter));
-    assert.ok(!(await (async () => { const w2 = new ExcelJS.Workbook(); await w2.xlsx.load(await E.toXlsx(dep, [])); return w2.getWorksheet(E.BAL_SHEET); })()), 'no 帳戶餘額 sheet without balances');
+    assert.ok(!(await (async () => { const w2 = new ExcelJS.Workbook(); await w2.xlsx.load(await E.toXlsx([], [])); return w2.getWorksheet(E.BAL_SHEET); })()), 'no 帳戶餘額 sheet without balances');
   });
 
   await t('settings: accounts is kept, validated and merged like cardByLast4', () => {
