@@ -37,7 +37,7 @@ const good = read(p1, p2);
     const a = st.accounts[0];
     assert.deepStrictEqual([a.no, a.ccy, a.opening, a.closing], ['12345**6789*', 'TWD', 1000, 1250]);
     assert.deepStrictEqual(a.rows.map((r) => [r.date, r.amount, r.balance]), [['2026-10-05', 500, 1500], ['2026-10-20', -250, 1250]]);
-    assert.ok(st.warn);
+    assert.ok(!st.warn, st.warn);                                                          // 全是整數：台幣，不警告
   });
 
   await t('摘要是圖片：每筆交易列帶 ocr 位置（頁、y、摘要欄範圍），輸出列標成待辨識', () => {
@@ -85,7 +85,7 @@ const good = read(p1, p2);
   await t('像交易但讀不出來的列（多一段文字）：不靜默略過，warn 寫明且核對失敗', () => {
     const odd = row('2026/10/20', OUT, '250', '1,250', 80).concat([left('備註', 200, 80)]);
     const st = D.byId('ctbc').parse(read(p1, odd));
-    assert.ok(/1 列像交易但讀不出來/.test(st.warn) && /外幣帳戶會被當成台幣/.test(st.warn), st.warn);
+    assert.ok(/1 列像交易但讀不出來/.test(st.warn) && !/外幣/.test(st.warn), st.warn);
     assert.ok(!D.reconcile(st).ok);
   });
 
@@ -93,6 +93,14 @@ const good = read(p1, p2);
     const st = D.byId('ctbc').parse(read(p1.concat([left('2026/10/31', 222, 239)]), p2));
     assert.ok(!/讀不出來/.test(st.warn), st.warn);
     assert.ok(D.reconcile(st).ok);
+  });
+
+  await t('金額帶小數：版面判斷為外幣帳戶，幣別標「外幣」並警告；整數的帳戶仍是台幣', () => {
+    const fxPage = head().concat(summary, acct('12345**6789*', '1,000', 500), row('2026/10/05', IN, '500', '1,500', 520),
+      acct('98765**4321*', '1,000.50', 560), row('2026/10/06', IN, '10.25', '1,010.75', 580));
+    const st = D.byId('ctbc').parse(read(fxPage, p2));
+    assert.deepStrictEqual(st.accounts.map((a) => a.ccy), ['TWD', '外幣']);
+    assert.ok(/1 個帳戶的金額帶小數/.test(st.warn), st.warn);
   });
 
   await t('透支：負數餘額照算', () => {
