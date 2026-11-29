@@ -98,7 +98,7 @@ const payload = (f, mimeType) => ({ name: path.basename(f), mimeType, buffer: fs
     }));
     const D8 = '\\d{4}/\\d{2}/\\d{2}';
     ok(asOf.acct.every((d) => new RegExp(`^${D8}$`).test(d)) && asOf.bank.every((d) => new RegExp(`^${D8}(～${D8})?$`).test(d)),
-      `基準日 on every account (${asOf.acct.length}) and every bank line, a range where the days differ`);
+      `截止日 on every account (${asOf.acct.length}) and every bank line, a range where the days differ`);
     await page.click('#bal-head [data-bsort="closing"]');
     const up = (await balCol()).map(toN), upAria = await page.getAttribute('#bal-head th:nth-child(8)', 'aria-sort');
     await page.click('#bal-head [data-bsort="closing"]');

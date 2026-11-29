@@ -138,7 +138,7 @@ const st = { bank: 'xbk', closing: '2026-10-31', accounts: [twd, usd, only] };
     const bals = D.balanceRows([{ name: 'a.pdf', bank, st }], {});
     const btsv = E.balanceTSV(bals).split('\n').map((l) => l.split('\t'));
     assert.deepStrictEqual(btsv[0], E.BAL_HEAD);
-    assert.deepStrictEqual(btsv[1], ['範例銀行', '範例銀行101', 'TWD', '2026/10/31', '1000', '500', '250', '1250', 'OK', '2', 'a.pdf']); // 基準日 = the statement's closing date
+    assert.deepStrictEqual(btsv[1], ['範例銀行', '範例銀行101', 'TWD', '2026/10/31', '1000', '500', '250', '1250', 'OK', '2', 'a.pdf']); // 截止日 = the statement's closing date
     assert.deepStrictEqual(btsv[3], ['範例銀行', '範例銀行777', 'TWD', '2026/10/31', '', '0', '0', '2500000', '只有餘額', '0', 'a.pdf']);
     // the xlsx round-trips both sheets
     const buf = await E.toXlsx([], [], bals);
@@ -146,7 +146,7 @@ const st = { bank: 'xbk', closing: '2026-10-31', accounts: [twd, usd, only] };
     const wl = wb.getWorksheet(E.BAL_SHEET);
     assert.ok(!wb.getWorksheet('轉帳'), 'no 轉帳 sheet from balances alone');
     assert.deepStrictEqual([wl.getRow(1).getCell(2).value, wl.getRow(2).getCell(2).value, wl.getRow(2).getCell(8).value], ['帳戶', '範例銀行101', 1250]);
-    assert.deepStrictEqual([wl.getRow(1).getCell(4).value, wl.getRow(2).getCell(4).value.toISOString().slice(0, 10), wl.getRow(2).getCell(4).numFmt], ['基準日', '2026-10-31', 'yyyy/m/d']);
+    assert.deepStrictEqual([wl.getRow(1).getCell(4).value, wl.getRow(2).getCell(4).value.toISOString().slice(0, 10), wl.getRow(2).getCell(4).numFmt], ['截止日', '2026-10-31', 'yyyy/m/d']);
     assert.ok(/^A1:K1$/.test(String(wl.autoFilter)), 'the 帳戶餘額 header carries Excel filter buttons (sort in Excel): ' + JSON.stringify(wl.autoFilter));
     assert.ok(!(await (async () => { const w2 = new ExcelJS.Workbook(); await w2.xlsx.load(await E.toXlsx([], [])); return w2.getWorksheet(E.BAL_SHEET); })()), 'no 帳戶餘額 sheet without balances');
   });
@@ -204,7 +204,7 @@ const st = { bank: 'xbk', closing: '2026-10-31', accounts: [twd, usd, only] };
     const L = (no, month, closing) => ({ bank: '甲銀行', bankId: 'a', no, ccy: 'TWD', closing, status: 'ok', month, asOf: month + '-30' });
     const [a] = D.bankRows([L('123***9', '2026-09', 100), L('1234569', '2026-10', 150), L('555***1', '2026-09', 7)], {});
     assert.deepStrictEqual([a.accounts, a.twd, a.total], [2, 157, 157]);   // 123***9 = 1234569: only October; 555***1 has only September
-    // 基準日 of the bank = the dates of the balances it adds up (the dropped September line of 123***9 is not one of them)
+    // 截止日 of the bank = the dates of the balances it adds up (the dropped September line of 123***9 is not one of them)
     assert.deepStrictEqual([a.from, a.to, D.asOfText(a)], ['2026-09-30', '2026-10-30', '2026-09-30～2026-10-30']);
     const [one] = D.bankRows([L('1234569', '2026-10', 150)], {});
     assert.deepStrictEqual([one.from, one.to, D.asOfText(one)], ['2026-10-30', '2026-10-30', '2026-10-30']);

@@ -30,12 +30,12 @@
   E.TRANSFER = "轉帳";
   // bank deposit statements: one line per account (opening, in, out, closing); their transactions are not exported (they would count twice)
   E.BAL_SHEET = "帳戶餘額";
-  E.BAL_HEAD = ["銀行", "帳戶", "幣別", "基準日", "月初餘額", "存入合計", "支出合計", "月底餘額", "核對", "筆數", "來源"];
+  E.BAL_HEAD = ["銀行", "帳戶", "幣別", "截止日", "月初餘額", "存入合計", "支出合計", "月底餘額", "核對", "筆數", "來源"];
   E.BAL_WIDTHS = [12, 22, 7, 11, 14, 14, 14, 14, 12, 7, 36];
   const BAL_STATUS = { ok: "OK", bad: "不符", balance: "只有餘額" };
   // the same accounts per bank: month-end TWD plus the foreign currencies converted at the rate shown (CC.deposit.bankRows)
   E.SUM_SHEET = "銀行彙整";
-  E.SUM_HEAD = ["銀行", "基準日", "帳戶數", "台幣", "外幣（原幣）", "外幣折台幣", "合計（台幣）", "不符", "匯率"];
+  E.SUM_HEAD = ["銀行", "截止日", "帳戶數", "台幣", "外幣（原幣）", "外幣折台幣", "合計（台幣）", "不符", "匯率"];
   E.SUM_WIDTHS = [12, 22, 8, 16, 28, 16, 16, 7, 48];
   const fxText = (fx) => (fx || []).map((x) => `${x.ccy} ${x.amount}`).join("、");
   const asOf = (x) => CC.deposit.asOfText(x, (d) => E.slashDate(d));

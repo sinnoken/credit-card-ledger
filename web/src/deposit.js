@@ -134,7 +134,7 @@
    * 帳戶餘額 lines (D.balanceRows) → one line per bank: month-end TWD, each foreign currency summed in its own unit and converted
    * at rates[ccy] (D.rates), and the TWD total. A currency without a rate is listed in `missing` and left out of the total.
    */
-  // from / to: the earliest and latest 基準日 of the balances added up
+  // from / to: the earliest and latest 截止日 of the balances added up
   const span = (b, from, to) => {
     if (from && (!b.from || from < b.from)) b.from = from;
     if (to && (!b.to || to > b.to)) b.to = to;
@@ -174,7 +174,7 @@
     accounts: t.accounts + b.accounts, bad: t.bad + b.bad, twd: round2(t.twd + b.twd), fxTwd: round2(t.fxTwd + b.fxTwd), total: round2(t.total + b.total),
     missing: t.missing.concat(b.missing.filter((c) => !t.missing.includes(c))), from: t.from, to: t.to,
   }, b.from, b.to), { accounts: 0, bad: 0, twd: 0, fxTwd: 0, total: 0, missing: [], from: null, to: null });
-  /** 基準日 of a bank line or the total: one date, or 'from～to' when the balances are of different days; fmt formats each date. */
+  /** 截止日 of a bank line or the total: one date, or 'from～to' when the balances are of different days; fmt formats each date. */
   D.asOfText = (x, fmt = (d) => d) => (!x || !x.to ? "" : x.from === x.to ? fmt(x.to) : `${fmt(x.from)}～${fmt(x.to)}`);
 
   /* ------------------------------ balances ------------------------------ */
@@ -195,7 +195,7 @@
           outAmt: round2(rows.filter((x) => x.amount < 0).reduce((t, x) => t - x.amount, 0)), // from 0 upward: never -0
           closing: num(a.closing) ? a.closing : null, count: rows.length,
           status: !r.checked && r.ok ? "balance" : r.ok ? "ok" : "bad", issue: r.issue || "", file: f.name || "",
-          asOf: (f.st && f.st.closing) || null, month: String((f.st && f.st.closing) || "").slice(0, 7), // 基準日: the statement's closing date
+          asOf: (f.st && f.st.closing) || null, month: String((f.st && f.st.closing) || "").slice(0, 7), // 截止日: the statement's closing date
         };
         // the same account in another statement of the same month, one of them only a balance list (a balance list and a
         // transaction statement): one line, the one with transactions; two different closing balances are a mismatch worth a look.
