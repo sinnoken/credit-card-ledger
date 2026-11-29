@@ -4,7 +4,7 @@ const assert = require('assert');
 
 globalThis.pdfjsLib = globalThis.pdfjsLib || {};
 globalThis.ExcelJS = require(path.join(__dirname, '../vendor/exceljs.min.js'));
-const CC = require('./node_env.cjs')(['core.js', 'settings.js', 'classify.js', 'export.js', 'deposit.js']);
+const CC = require('./node_env.cjs')(['core.js', 's2t.js', 'ocr.js', 'settings.js', 'classify.js', 'export.js', 'deposit.js']);
 const D = CC.deposit, E = CC.exporter;
 
 let pass = 0, fail = 0;

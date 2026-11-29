@@ -5,7 +5,7 @@ const assert = require('assert');
 
 globalThis.pdfjsLib = globalThis.pdfjsLib || {}; // not needed here; skips pdf.js load in node_env
 globalThis.ExcelJS = require(path.join(__dirname, '../vendor/exceljs.min.js'));
-const CC = require('./node_env.cjs')(['core.js', 'settings.js', 'classify.js', 'payslip.js', 'export.js']);
+const CC = require('./node_env.cjs')(['core.js', 's2t.js', 'ocr.js', 'settings.js', 'classify.js', 'payslip.js', 'export.js']);
 const { FIX, need } = require('./private.cjs');
 
 let pass = 0, fail = 0;
