@@ -1,8 +1,8 @@
 /* dep_ctbc.js — 中國信託 存款（綜合）對帳單 → CC.deposit Statement.
  * 版面：標題、表頭、摘要欄的中文全是點陣圖（文字層沒有），文字層只剩數字、日期、帳號、符號。
  * 所以只靠座標與算術：帳號列（帳號＋上期餘額）→ 交易列（日期、支出或存入、餘額）。
- * 支出／存入由金額的右緣落在哪一欄決定；摘要（desc）取不到，留空；幣別與帳戶種類印在圖裡，一律當台幣活期存款，
- * 並在 warn 提醒使用者核對，不靠猜測外幣。
+ * 支出／存入由金額的右緣落在哪一欄決定；摘要（desc）是圖片，交易列帶 ocr 位置，交給 app 的文字辨識（同信用卡）；
+ * 幣別與帳戶種類印在圖裡，一律當台幣活期存款，並在 warn 提醒使用者核對，不靠猜測外幣。
  */
 (function (g) {
   "use strict";
@@ -12,6 +12,7 @@
   const ACCT_RE = /^\d[\d*]{5,}$/;
   const BAL_X1 = 480;   // 餘額欄右緣約 536，帳號列的上期餘額也在這一欄
   const SPLIT_X1 = 406; // 支出欄右緣約 371、存入欄約 442：中線以左是支出
+  const DESC_X0 = 150, DESC_X1 = 345; // 摘要欄（圖片）：日期右緣約 146 到支出欄左緣之間
   const isDate = (s) => DATE_RE.test(s);
   const toIso = (s) => { const m = DATE_RE.exec(s); return m && U.iso(+m[1], +m[2], +m[3]); };
   const isAmt = (s) => /^-?[\d,]+(\.\d+)?$/.test(s); // 透支的餘額帶負號
@@ -40,7 +41,7 @@
           const date = toIso(t[0]);
           if (!date) throw new Error("中信存款日期不合法：" + t[0]);
           const a = U.toNum(t[1]), out = L.segs[1].x1 < SPLIT_X1;
-          cur.rows.push({ date, desc: "", amount: out ? -a : a, balance: U.toNum(t[2]) });
+          cur.rows.push({ date, desc: "", amount: out ? -a : a, balance: U.toNum(t[2]), ocr: { page: pg.num, y: L.y, x0: DESC_X0, x1: DESC_X1 } });
           lastDate = date;
         }
       }
@@ -53,7 +54,7 @@
     }
     const closing = period || lastDate;
     if (!closing) throw new Error("找不到資料期間（可能改版）");
-    return { bank: "ctbc", closing, accounts, warn: "中國信託存款對帳單的摘要與幣別是圖片：摘要留空，外幣帳戶會被當成台幣，請對照原對帳單" + (unparsed.length ? "；有 " + unparsed.length + " 列像交易但讀不出來（" + unparsed.slice(0, 3).join("、") + "），請核對" : "") };
+    return { bank: "ctbc", closing, accounts, warn: "中國信託存款對帳單的幣別是圖片：外幣帳戶會被當成台幣；摘要由文字辨識讀取，請對照原對帳單" + (unparsed.length ? "；有 " + unparsed.length + " 列像交易但讀不出來（" + unparsed.slice(0, 3).join("、") + "），請核對" : "") };
   }
 
   CC.deposit.register({ id: "ctbc", name: "中國信託", keys: ["ctbcbank.com/twrbo", "(02)2769-5000", "0800-024-365"], parse: parseCtbcDeposit });

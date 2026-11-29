@@ -132,6 +132,7 @@
     f.st.rows = f.st.accounts.flatMap((a) => a.rows || []); // the generic row bookkeeping (build) reads st.rows
     f.rec = CC.deposit.reconcile(f.st);
     f.buf = null; f.file = null;
+    if (f.st.rows.some((r) => r.ocr)) { f.read = read; f.status = "ocr"; f.ocrDone = false; return; } // 摘要是圖片：和信用卡一樣交給文字辨識
     freeDoc(f);
     build(f);
   }

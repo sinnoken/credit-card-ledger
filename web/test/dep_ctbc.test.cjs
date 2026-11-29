@@ -40,6 +40,14 @@ const good = read(p1, p2);
     assert.ok(st.warn);
   });
 
+  await t('摘要是圖片：每筆交易列帶 ocr 位置（頁、y、摘要欄範圍），輸出列標成待辨識', () => {
+    const st = D.byId('ctbc').parse(good);
+    for (const r of st.accounts[0].rows) assert.ok(r.ocr && r.ocr.page >= 1 && Number.isFinite(r.ocr.y) && r.ocr.x0 === 150 && r.ocr.x1 === 345, JSON.stringify(r.ocr));
+    assert.deepStrictEqual(st.accounts[0].rows.map((r) => r.ocr.page), [1, 2]);          // 跨頁：各自指向自己的頁
+    const out = D.process(st, { id: 'ctbc', name: '中國信託' }, {}, 'x.pdf');
+    assert.ok(out.length === 2 && out.every((o) => o.ocr === true && o.desc === ''));
+  });
+
   await t('核對通過；逐筆餘額錯誤時核對失敗', () => {
     const st = D.byId('ctbc').parse(good);
     assert.ok(D.reconcile(st).ok);

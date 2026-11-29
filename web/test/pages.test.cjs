@@ -71,6 +71,9 @@ const payload = (f, mimeType) => ({ name: path.basename(f), mimeType, buffer: fs
     const bal = await page.evaluate(() => CC.deposit.balanceRows(CC.app.state.files.filter((f) => f.kind === 'deposit'), CC.app.state.settings));
     ok(bal.length >= 20 && bal.every((b) => b.status !== 'bad'), `account balances: ${bal.length} accounts, none flagged`);
     ok(await page.evaluate(() => CC.app.state.rows.filter((r) => r.kind === 'deposit').length) > 0, 'deposit rows reach the 轉帳 sheet');
+    // 中信存款的摘要是圖片：文字辨識要填滿（不是空白，也不是「需人工確認」）
+    const ctbc = await page.evaluate(() => CC.app.state.rows.filter((r) => r.kind === 'deposit' && r.bank === 'ctbc').map((r) => [r.ocr, r.desc]));
+    ok(ctbc.length > 0 && ctbc.every(([o, d]) => o && d && !/需人工確認/.test(d)), `中信存款摘要由 OCR 填入 (${ctbc.length} 筆)`);
     ok(await page.evaluate(() => document.getElementById('s3').dataset.folded === '0') && !(await page.isHidden('#btn-bal')), 'step 3 is open with 複製餘額 once balances exist');
     // 套用到同摘要 on a deposit row stays among deposit rows and learns nothing; an expense type never lands on a deposit row
     const same = await page.evaluate(() => {

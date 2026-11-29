@@ -121,7 +121,7 @@
           id: (file || "deposit") + "#" + k++, file: file || "", bank: src.id, sheet: X ? X.BANK_SHEET : "轉帳",
           date: r.date || null, type: r.amount >= 0 ? "存款" : "提款", desc: String(r.desc || "").trim(), descRaw: String(r.desc || "").trim(),
           card, inst: null, amount: round2(Math.abs(r.amount)), kind: "deposit", ccy: a.ccy || D.TWD, bal: num(r.balance) ? r.balance : null,
-          guess: false, ocr: false, confirmed: false, crop: null,
+          guess: false, ocr: !!r.ocr, confirmed: false, crop: null,
         });
       }
     }
