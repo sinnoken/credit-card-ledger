@@ -13,7 +13,7 @@ const DIR = path.join(FIX, 'dep'), OUT = path.join(FIX, 'expected_dep.json');
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
 // 解析結果裡要比對的部分：OCR 的裁切位置（ocr）屬於畫面流程，不算資料
 const snapshot = (p, st) => ({
-  bank: p.id, closing: st.closing, warn: st.warn || '',
+  bank: p.id, closing: st.closing, warn: st.warn || '', ...(st.rates ? { rates: st.rates } : {}),
   accounts: st.accounts.map((a) => ({ ...pick(a, ['no', 'kind', 'ccy', 'opening', 'closing', 'term']), rows: (a.rows || []).map((r) => pick(r, ['date', 'desc', 'amount', 'balance', 'rate', 'note'])) })),
 });
 

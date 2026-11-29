@@ -95,6 +95,18 @@ t('one foreign account number with two currencies (USD + JPY): kept apart, each 
   assert.ok(D.reconcile(st).ok);
 });
 
+t('參考匯率: the printed month-end rates, wrapped over two lines, the next numbered note not glued on (values made up)', () => {
+  const RATES = [
+    [600, [[35, '*對帳單所示之參考匯率為外幣折合台幣之匯率，係以本對帳單基準日當月本行最後一個營業日日終掛牌買匯匯率為準。']]],
+    [610, [[35, '*外幣幣別參考匯率：AUD 澳幣 11.1111; USD 美金 22.2222; JPY 日圓']]],
+    [620, [[35, '0.3333; ZAR 南非幣 4.4444; CNY 人民幣 5.5555']]],
+    [630, [[14, '4.'], [35, '富邦簽帳金融卡享有Visa/Mastercard刷卡功能']]],
+  ];
+  const st = D.byId('fubon').parse(read([page(1, HEAD), page(2, HOLD.concat(TX, RATES))]));
+  assert.deepStrictEqual(st.rates, { AUD: 11.1111, USD: 22.2222, JPY: 0.3333, ZAR: 4.4444, CNY: 5.5555 });
+  assert.ok(!('rates' in D.byId('fubon').parse(full())), 'no rate table: no rates (never an empty object)');
+});
+
 t('no accounts or no period: throws instead of returning an empty statement', () => {
   assert.throws(() => D.byId('fubon').parse(read([page(1, HEAD)])), /找不到存款帳戶/);
   assert.throws(() => D.byId('fubon').parse(read([page(1, HOLD)])), /找不到對帳單期間/);

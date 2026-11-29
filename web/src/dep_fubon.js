@@ -83,7 +83,24 @@
     }
     if (!accts.length) throw new Error("找不到存款帳戶（可能改版）");
     for (const a of accts) if (a.closing == null) a.closing = a.rows.length ? a.rows[a.rows.length - 1].balance : null;
-    return { bank: "fubon", closing, accounts: accts };
+    const st = { bank: "fubon", closing, accounts: accts };
+    const rates = readRates(lines.map((L) => nows(L.text)));
+    if (rates) st.rates = rates;
+    return st;
+  }
+
+  /**
+   * 外幣幣別參考匯率 (month-end buying rates, TWD per unit): "AUD 澳幣 n; …; JPY 日圓" wraps, the value continuing on the next line.
+   * Only the table's own two lines are read, and every value must end at ';' or the line end, so the numbered note right after
+   * ("4. …") is never glued onto the last rate.
+   */
+  function readRates(flat) {
+    const i = flat.findIndex((s) => s.includes("外幣幣別參考匯率"));
+    if (i < 0) return null;
+    const text = flat.slice(i, i + 2).join("|").replace(/^.*?外幣幣別參考匯率[:：]/, "");
+    const out = {};
+    for (const m of text.matchAll(/([A-Z]{3})[^\d;|A-Z]*\|?(\d+(?:\.\d+)?)(?=;|\||$)/g)) out[m[1]] = +m[2];
+    return Object.keys(out).length ? out : null;
   }
 
   CC.deposit.register({
