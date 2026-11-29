@@ -2,7 +2,7 @@
  * 版面：標題、表頭、摘要欄的中文全是點陣圖（文字層沒有），文字層只剩數字、日期、帳號、符號。
  * 所以只靠座標與算術：帳號列（帳號＋上期餘額）→ 交易列（日期、支出或存入、餘額）。
  * 支出／存入由金額的右緣落在哪一欄決定；摘要（desc）是圖片，交易列帶 ocr 位置，交給 app 的文字辨識（同信用卡）；
- * 幣別與帳戶種類印在圖裡，讀不到；改由版面判斷：台幣金額都是整數，帳戶內任何金額帶小數就是外幣帳戶，
+ * 幣別與帳戶種類印在圖裡，讀不到；改由版面判斷：台幣金額都印成整數（不帶小數點），帳戶內任何一個印出來的金額含小數點就是外幣帳戶，
  * 幣別標成「外幣」並警告（幣別是哪一種要對照原對帳單）；全是整數就是台幣，不警告。
  */
 (function (g) {
@@ -13,14 +13,15 @@
   const ACCT_RE = /^\d[\d*]{5,}$/;
   const BAL_X1 = 480;   // 餘額欄右緣約 536，帳號列的上期餘額也在這一欄
   const SPLIT_X1 = 406; // 支出欄右緣約 371、存入欄約 442：中線以左是支出
-  const DESC_X0 = 150, DESC_X1 = 345; // 摘要欄（圖片）：日期右緣約 146 到支出欄左緣之間
+  const DESC_X0 = 150, DESC_X1 = 330; // 摘要欄（圖片，右緣約 286）：日期右緣約 146 到支出欄左緣之間；7 位數的支出金額左緣約 337，不能收進來
   const FX = "外幣";
   const isDate = (s) => DATE_RE.test(s);
   const toIso = (s) => { const m = DATE_RE.exec(s); return m && U.iso(+m[1], +m[2], +m[3]); };
   const isAmt = (s) => /^-?[\d,]+(\.\d+)?$/.test(s); // 透支的餘額帶負號
 
   function parseCtbcDeposit(read) {
-    const accounts = [], summary = new Map();
+    const accounts = [], summary = new Map(), printedDecimals = new Set(); // 帳號 → 印出來的金額含小數點（toNum 會把 1,000.00 變成 1000）
+    const dec = (no, s) => { if (s.includes(".")) printedDecimals.add(no); };
     let cur = null, period = null, lastDate = null;
     const unparsed = [];
     for (const pg of read.pages) {
@@ -30,12 +31,12 @@
         if (dates.length === 2 && t.length === 2) { period = toIso(dates[1]); continue; }       // 資料期間 起 迄
         if (t[0] === "F" && ACCT_RE.test(t[1] || "")) {                                          // 摘要列：帳號＋餘額
           const v = L.segs.slice(2).filter((s) => isAmt(s.t)).pop();
-          if (v) summary.set(t[1], U.toNum(v.t));
+          if (v) { summary.set(t[1], U.toNum(v.t)); dec(t[1], v.t); }
           continue;
         }
         if (ACCT_RE.test(t[0]) && L.segs.length >= 2) {                                          // 帳號列：帳號＋上期餘額
           const bal = L.segs[L.segs.length - 1];
-          if (isAmt(bal.t) && bal.x1 > BAL_X1) { cur = { no: t[0], kind: "存款", ccy: "TWD", opening: U.toNum(bal.t), closing: null, rows: [] }; accounts.push(cur); }
+          if (isAmt(bal.t) && bal.x1 > BAL_X1) { cur = { no: t[0], kind: "存款", ccy: "TWD", opening: U.toNum(bal.t), closing: null, rows: [] }; accounts.push(cur); dec(t[0], bal.t); }
           continue;
         }
         if (isDate(t[0]) && L.segs.length > 1) {                                                 // 交易列：日期、金額、餘額（單獨一個日期，如結單日，不是交易）
@@ -43,6 +44,7 @@
           const date = toIso(t[0]);
           if (!date) throw new Error("中信存款日期不合法：" + t[0]);
           const a = U.toNum(t[1]), out = L.segs[1].x1 < SPLIT_X1;
+          dec(cur.no, t[1]); dec(cur.no, t[2]);
           cur.rows.push({ date, desc: "", amount: out ? -a : a, balance: U.toNum(t[2]), ocr: { page: pg.num, y: L.y, x0: DESC_X0, x1: DESC_X1 } });
           lastDate = date;
         }
@@ -54,7 +56,7 @@
       if (a.rows.length) a.closing = summary.has(a.no) ? summary.get(a.no) : a.rows[a.rows.length - 1].balance;
       else { a.closing = summary.has(a.no) ? summary.get(a.no) : a.opening; a.opening = null; }  // 無交易：只有餘額
     }
-    const fx = accounts.filter((a) => [a.opening, a.closing, ...a.rows.flatMap((r) => [r.amount, r.balance])].some((v) => v != null && !Number.isInteger(v)));
+    const fx = accounts.filter((a) => printedDecimals.has(a.no));
     fx.forEach((a) => { a.ccy = FX; });
     const closing = period || lastDate;
     if (!closing) throw new Error("找不到資料期間（可能改版）");

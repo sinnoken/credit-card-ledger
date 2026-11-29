@@ -146,8 +146,10 @@ and applies a 轉入銀行 only to payslip deductions (card rows never go to 轉
 Bank deposit statements (存款／綜合對帳單): one file, several accounts. An account is a bank plus the account number as printed (often masked).
 ```
 Statement = { bank:id, closing:iso, accounts:[Account], warn?:string }
-Account   = { no, kind, ccy:'TWD'|'USD'|…, opening:number|null, closing:number|null,
-              rows:[{ date:iso, desc, amount:+in/−out, balance:number|null, rate?, note? }] }   // currency as printed, never converted
+Account   = { no, kind, ccy:'TWD'|'USD'|…|'外幣', opening:number|null, closing:number|null,
+              rows:[{ date:iso, desc, amount:+in/−out, balance:number|null, rate?, note?, ocr?:{page,y,x0,x1} }] }   // currency as printed, never converted;
+              // '外幣' = a foreign account whose currency the layout does not give (中信: the currency is a picture); ocr = where the description is a picture:
+              // app.js reads it with CC.ocr like a card statement's, and the output row stays unconfirmed until the user checks it
 CC.deposit.register({ id, name, keys:[text only this bank's deposit statements carry], parse(read) → Statement })
 CC.deposit.detect(read) → parser | null      // most keys wins; a tie or no key is null (never a guess); runs before CC.banks.detect
 CC.deposit.reconcileAccount(a) → { ok, checked, issue? }   // opening + rows = closing and every running balance follows; no rows → only opening = closing

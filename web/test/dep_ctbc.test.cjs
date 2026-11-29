@@ -42,7 +42,7 @@ const good = read(p1, p2);
 
   await t('摘要是圖片：每筆交易列帶 ocr 位置（頁、y、摘要欄範圍），輸出列標成待辨識', () => {
     const st = D.byId('ctbc').parse(good);
-    for (const r of st.accounts[0].rows) assert.ok(r.ocr && r.ocr.page >= 1 && Number.isFinite(r.ocr.y) && r.ocr.x0 === 150 && r.ocr.x1 === 345, JSON.stringify(r.ocr));
+    for (const r of st.accounts[0].rows) assert.ok(r.ocr && r.ocr.page >= 1 && Number.isFinite(r.ocr.y) && r.ocr.x0 === 150 && r.ocr.x1 === 330, JSON.stringify(r.ocr));
     assert.deepStrictEqual(st.accounts[0].rows.map((r) => r.ocr.page), [1, 2]);          // 跨頁：各自指向自己的頁
     const out = D.process(st, { id: 'ctbc', name: '中國信託' }, {}, 'x.pdf');
     assert.ok(out.length === 2 && out.every((o) => o.ocr === true && o.desc === ''));
@@ -101,6 +101,19 @@ const good = read(p1, p2);
     const st = D.byId('ctbc').parse(read(fxPage, p2));
     assert.deepStrictEqual(st.accounts.map((a) => a.ccy), ['TWD', '外幣']);
     assert.ok(/1 個帳戶的金額帶小數/.test(st.warn), st.warn);
+  });
+
+  await t('外幣印成 .00 的整數金額：看印出來的小數點，不看數值，仍標「外幣」', () => {
+    const fxPage = head().concat(acct('98765**4321*', '1,000.00', 500), row('2026/10/06', IN, '500.00', '1,500.00', 520));
+    const st = D.byId('ctbc').parse(read(fxPage));
+    assert.deepStrictEqual(st.accounts.map((a) => a.ccy), ['外幣']);
+    assert.ok(/1 個帳戶的金額帶小數/.test(st.warn), st.warn);
+  });
+
+  await t('只有餘額的外幣帳戶（摘要列印成 .00）：也標「外幣」', () => {
+    const only = head().concat([left('F', 61, 300), left('98765**4321*', 133, 300), it('2,000.00', 292, 300)], acct('98765**4321*', '2,000.00', 500));
+    const st = D.byId('ctbc').parse(read(only));
+    assert.strictEqual(st.accounts[0].ccy, '外幣');
   });
 
   await t('透支：負數餘額照算', () => {
