@@ -49,7 +49,7 @@ CI（`.github/workflows/pages.yml`）只跑合成資料的測試（`banks`、`ba
 | `2026 SavingBook v3.5a 優化版空白 v8.xlsm` | 實際使用的帳本格式（空白版），工作表 `Spend1`／`Spend2`／`Incomes`／`Bank` 對應程式的浮動／固定／收入／轉帳；欄位依它定義，目前沒有測試讀它；改動與效能紀錄見 [LEDGER.md](LEDGER.md)，改過的版本放旁邊（檔名加 `-rc1`） |
 | `expected_due.json` | 各帳單的繳款截止日，照紙本手填，例如 `{"TSB.pdf": "2026-11-02", "FUBON.pdf": null}`（`null` 是無需繳款；選用） |
 | `銀行對帳單/*.pdf` | 你平常放解密後存款對帳單的資料夾，測試不讀它（選用） |
-| `dep/*.pdf` | 存款對帳單的黃金範本：從 `銀行對帳單/` 複製一份後就不再改動，換月份不影響測試；`dep_golden` 與 `pages` 讀它（選用） |
+| `dep/*.pdf` | 存款對帳單的黃金範本：從 `銀行對帳單/` 複製一份後就不再改動，換月份不影響測試；`dep_golden` 與 `pages` 讀它。檔名是 `<銀行代號>[_<文件>]_<期末年月>.pdf`（例如 `BOT_外匯數位_202610.pdf`、`MEGA_202610.pdf`），同一家有幾種文件才加文件名（選用） |
 | `expected_dep.json` | `dep/` 驗證過的解析結果；`node test/dep_golden.test.cjs --update` 產生（每份都要認得出銀行、核對通過才會寫入）。解析器刻意改變輸出時，確認新結果正確後再更新 |
 
 `web/test/out/` 是 e2e 的截圖，內容含帳單明細，同樣不進版控。
