@@ -28,6 +28,11 @@
   E.BANK_HEAD = ["帳戶名稱", "日期", "摘要", "存/提/轉", "轉入銀行", "金額", "手續費"];
   E.BANK_WIDTHS = [12, 11, 30, 9, 18, 10, 8];
   E.TRANSFER = "轉帳";
+  // bank deposit statements: one line per account (opening, in, out, closing); the transactions themselves go to 轉帳
+  E.BAL_SHEET = "帳戶餘額";
+  E.BAL_HEAD = ["銀行", "帳戶", "幣別", "月初餘額", "存入合計", "支出合計", "月底餘額", "核對", "筆數", "來源"];
+  E.BAL_WIDTHS = [12, 22, 7, 14, 14, 14, 14, 12, 7, 36];
+  const BAL_STATUS = { ok: "OK", bad: "不符", balance: "只有餘額" };
   E.NOTE ="說明：黃底＝類型是程式猜的；藍底＝摘要來自 OCR，可能有錯字；紅底＝金額核對不符。";
   E.FILL_GUESS = "FFF2CC";
   E.FILL_OCR = "DDEBF7";
@@ -101,7 +106,7 @@
   /** checks → 繳費 rows {card, due, method, amount}: only statements with 本期應繳 > 0, by 繳款截止日 then card
    *  (a missing date sorts last). card is the check's card name, else the bank's default card name. */
   E.payRows = (checks) =>
-    (checks || []).filter((ck) => ck.kind !== "payslip" && typeof ck.cur === "number" && ck.cur > 0).map((ck) => {
+    (checks || []).filter((ck) => ck.kind !== "payslip" && ck.kind !== "deposit" && typeof ck.cur === "number" && ck.cur > 0).map((ck) => {
       const b = bankOf(ck.bank);
       return { card: ck.card || (b && b.card) || bankName(ck.bank), due: ck.due || null,
         method: (b && E.PAY_BANK[b.id]) || bankName(ck.bank), amount: ck.cur };
@@ -123,11 +128,24 @@
     return lines.join("\n");
   };
 
-  /** 轉帳 (payslip deductions moved to another account) as TSV, same columns and order as the sheet. */
+  /** 存/提/轉 and 轉入銀行 of a 轉帳 row: a payslip deduction is a 轉帳 whose type is the target bank; a deposit-statement row's type is 存款 / 提款 / 轉帳. */
+  const bankDir = (x) => (x.kind === "deposit" ? x.type : E.TRANSFER);
+  const bankTarget = (x) => (x.kind === "deposit" ? "" : x.type);
+
+  /** 轉帳 (payslip deductions moved to another account, bank deposits and withdrawals) as TSV, same columns and order as the sheet. */
   E.bankTSV = (rows) => {
     const lines = [E.BANK_HEAD.join("\t")];
     for (const x of E.sortRows(rows || []))
-      lines.push([E.textCell(x.card), E.slashDate(x.date), E.textCell(x.desc), E.TRANSFER, E.textCell(x.type), amountCell(x.amount), ""].join("\t"));
+      lines.push([E.textCell(x.card), E.slashDate(x.date), E.textCell(x.desc), E.textCell(bankDir(x)), E.textCell(bankTarget(x)), amountCell(x.amount), ""].join("\t"));
+    return lines.join("\n");
+  };
+
+  /** 帳戶餘額 as TSV (D.balanceRows lines): one row per bank account. */
+  E.balanceTSV = (bals) => {
+    const lines = [E.BAL_HEAD.join("\t")];
+    for (const b of bals || [])
+      lines.push([E.textCell(b.bank), E.textCell(b.account), E.textCell(b.ccy), amountCell(b.opening), amountCell(b.inAmt), amountCell(b.outAmt),
+        amountCell(b.closing), E.textCell(BAL_STATUS[b.status] || b.status), String(b.count), E.textCell(b.file)].join("\t"));
     return lines.join("\n");
   };
 
@@ -135,8 +153,8 @@
 
   const resultText = (ck) => (ck.error ? (/^(需核對|不符)/.test(ck.error) ? ck.error : "錯誤：" + ck.error) : ck.ok ? "OK" : "不符，請檢查");
 
-  /** rows: OutRow[]; checks: [{file, bank, closing, prev, cur, total, expect, ok, count, error?, due?, card?}] → ArrayBuffer */
-  E.toXlsx = async (rows, checks) => {
+  /** rows: OutRow[]; checks: [{file, bank, closing, prev, cur, total, expect, ok, count, error?, due?, card?}]; bals: CC.deposit.balanceRows lines (optional) → ArrayBuffer */
+  E.toXlsx = async (rows, checks, bals) => {
     const X = g.ExcelJS;
     if (!X) throw new Error("Excel 元件尚未載入");
     const wb = new X.Workbook();
@@ -190,11 +208,21 @@
       const wk = wb.addWorksheet(E.BANK_SHEET, { views: [{ state: "frozen", xSplit: 0, ySplit: 1, topLeftCell: "A2" }] });
       wk.addRow(E.BANK_HEAD).eachCell((c) => { c.font = { bold: true }; });
       for (const x of E.sortRows(bank)) {
-        const r = wk.addRow([x.card, E.toDate(x.date), x.desc, E.TRANSFER, x.type, x.amount, null]);
+        const r = wk.addRow([x.card, E.toDate(x.date), x.desc, bankDir(x), bankTarget(x) || null, x.amount, null]);
         r.getCell(2).numFmt = "yyyy/m/d";
         if (x.guess && !x.confirmed) r.getCell(5).fill = fill(E.FILL_GUESS);
       }
       E.BANK_WIDTHS.forEach((w, i) => { wk.getColumn(i + 1).width = w; });
+    }
+    if (bals && bals.length) {
+      const wl = wb.addWorksheet(E.BAL_SHEET, { views: [{ state: "frozen", xSplit: 0, ySplit: 1, topLeftCell: "A2" }] });
+      wl.addRow(E.BAL_HEAD).eachCell((c) => { c.font = { bold: true }; });
+      for (const b of bals) {
+        const r = wl.addRow([b.bank, b.account, b.ccy, b.opening, b.inAmt, b.outAmt, b.closing, BAL_STATUS[b.status] || b.status, b.count, b.file]);
+        for (const c of [4, 5, 6, 7]) r.getCell(c).numFmt = "#,##0.00";
+        if (b.status === "bad") for (let i = 1; i <= E.BAL_HEAD.length; i++) r.getCell(i).fill = fill(E.FILL_BAD);
+      }
+      E.BAL_WIDTHS.forEach((w, i) => { wl.getColumn(i + 1).width = w; });
     }
     const buf = await wb.xlsx.writeBuffer();
     // Node returns a Buffer; normalise to an exact ArrayBuffer

@@ -44,6 +44,8 @@
       bot: { name: "臺銀信用卡", defaultType: "日用其他" },
     },
     cardByLast4: {},
+    // bank deposit accounts: '<bankId>:<account no. as printed>' → 帳戶名稱 used on the 轉帳 sheet (default '<銀行><尾碼>')
+    accounts: {},
     // Generic starter rules only (utilities, telecom, tax, fuel, parking, tolls, convenience stores,
     // large e-commerce platforms). Personal rules belong in the user's own settings JSON (匯入設定 JSON).
     rules: [
@@ -98,7 +100,7 @@
   const pairList = (a) => a.filter((p) => Array.isArray(p) && p.length === 2 && typeof p[0] === "string" && typeof p[1] === "string")
     .map((p) => [p[0], p[1]]);
   const SRCS = ["manual", "workbook"];
-  const FIELDS = ["dateMode", "cards", "cardByLast4", "rules", "fixedTypes", "floatingTypes", "incomeTypes", "bankTargets", "payslip", "ocrFix"];
+  const FIELDS = ["dateMode", "cards", "cardByLast4", "accounts", "rules", "fixedTypes", "floatingTypes", "incomeTypes", "bankTargets", "payslip", "ocrFix"];
   /** payslip settings → fresh {account, companies} from own string fields only. */
   const payslipEntry = (p) => {
     const o = { account: "", companies: [] };
@@ -136,6 +138,7 @@
       for (const [id, c] of Object.entries(o.cards))
         if (isObj(c)) put(s.cards, id, cardEntry(hasOwn(s.cards, id) ? s.cards[id] : null, c));
     if (isObj(o.cardByLast4)) s.cardByLast4 = copyStrMap(o.cardByLast4);
+    if (isObj(o.accounts)) s.accounts = copyStrMap(o.accounts);
     if (Array.isArray(o.rules)) s.rules = ruleList(o.rules);
     if (isObj(o.learned)) s.learned = copyLearned(o.learned);
     if (isStrArr(o.fixedTypes)) s.fixedTypes = Array.from(new Set([...o.fixedTypes]));
@@ -183,6 +186,11 @@
       if (!isObj(o.cardByLast4)) fail("cardByLast4 必須是物件");
       for (const [k, v] of Object.entries(o.cardByLast4))
         if (typeof v !== "string") fail("末四碼 " + k + " 的卡名必須是文字");
+    }
+    if (o.accounts != null) {
+      if (!isObj(o.accounts)) fail("accounts 必須是物件");
+      for (const [k, v] of Object.entries(o.accounts))
+        if (typeof v !== "string") fail("存款帳戶 " + k + " 的名稱必須是文字");
     }
     if (o.rules != null) {
       if (!Array.isArray(o.rules)) fail("rules 必須是陣列");

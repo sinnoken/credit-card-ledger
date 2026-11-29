@@ -14,6 +14,7 @@ src/classify.js    — CC.classify, CC.reconcile
 src/payslip.js     — CC.payslip (payslip e-mails / pasted text; loads after classify.js)
 src/export.js      — CC.exporter
 src/fold.js        — CC.fold (which step bodies fold away by themselves; pure)
+src/deposit.js     — CC.deposit (bank deposit statements per account); src/dep_<bank>.js register the bank parsers
 src/app.js         — UI controller
 src/template.html  — page markup (placeholders /*__CSS__*/ and /*__JS__*/)
 src/styles.css     — page styles
@@ -140,6 +141,26 @@ CC.payslip.incomeTypes(s) / bankTargets(s) → string[]   // copies of the setti
 UI: .eml files go into the same drop zone as PDFs; step 1 has 貼上薪資單內文 (text kept in memory only, cleared after 加入).
 Payslip rows pick types from incomeTypes (earnings) or fixed+floating plus bankTargets (deductions); 套用到同摘要 never crosses sides
 and applies a 轉入銀行 only to payslip deductions (card rows never go to 轉帳). Unknown deductions stay 固定 with guess:true.
+
+## deposit.js
+Bank deposit statements (存款／綜合對帳單): one file, several accounts. An account is a bank plus the account number as printed (often masked).
+```
+Statement = { bank:id, closing:iso, accounts:[Account], warn?:string }
+Account   = { no, kind, ccy:'TWD'|'USD'|…, opening:number|null, closing:number|null,
+              rows:[{ date:iso, desc, amount:+in/−out, balance:number|null, rate?, note? }] }   // currency as printed, never converted
+CC.deposit.register({ id, name, keys:[text only this bank's deposit statements carry], parse(read) → Statement })
+CC.deposit.detect(read) → parser | null      // most keys wins; a tie or no key is null (never a guess); runs before CC.banks.detect
+CC.deposit.reconcileAccount(a) → { ok, checked, issue? }   // opening + rows = closing and every running balance follows; no rows → only opening = closing
+CC.deposit.reconcile(st) → { total, expect, ok, accounts:[{no, ok, checked, issue?}] }   // ok needs ≥1 account and all accounts ok
+CC.deposit.accountKey(bankId, no, ccy) → '<bankId>:<no as printed>' (+'|<ccy>' unless TWD: one number can hold several currencies)
+CC.deposit.sameNo(a, b)                    // each '*'/'X' is one digit: 400100***277 ≈ 400100522277 when every visible character agrees
+CC.deposit.accountName(bankId, bankName, account, settings) → 帳戶名稱   // settings.accounts[key] (a name for the masked number also finds the full one) or '<銀行><尾碼>' (+'(USD)' unless TWD)
+CC.deposit.process(st, bank, settings, file) → OutRow[]    // sheet 轉帳, kind 'deposit', type 存款|提款 (user may set 轉帳), amount positive, ccy, bal
+CC.deposit.balanceRows(files, settings) → [{bank, account, no, kind, ccy, opening, inAmt, outAmt, closing, count, status:'ok'|'bad'|'balance', issue, file}]
+// the same account in two statements (bank, currency, sameNo) is one line: the one with transactions wins; two different closing balances make it 'bad'
+CC.exporter.balanceTSV(rows) / toXlsx(rows, checks, balances)   // 帳戶餘額: one line per account; 轉帳 columns 存/提/轉 = type, 轉入銀行 empty for deposit rows
+```
+A deposit file's check line carries kind 'deposit' (kept out of 繳費). Decryption and passwords are the credit-card flow: same chips, same per-file retry.
 
 ## app.js / template.html / styles.css
 UI per the design doc (tab "SPA 設計"): one page, three steps 放入 → 確認 → 匯出, settings drawer.

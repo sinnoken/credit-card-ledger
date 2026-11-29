@@ -1,0 +1,166 @@
+/* deposit.js — CC.deposit: bank deposit statements (存款／綜合對帳單) per account.
+ * A statement is one file with several accounts (bank + account no.). Each account carries its opening and
+ * closing balance and, when the bank prints them, the month's transactions with the running balance. Accounts with
+ * transactions are checked (opening + in − out = closing, every running balance follows); accounts that only carry a
+ * balance are listed and not checked. Currencies stay as printed (a USD account is in USD).
+ * Bank parsers live in dep_<bank>.js and register themselves with D.register.
+ */
+(function (g) {
+  "use strict";
+  const CC = (g.CC = g.CC || {});
+  const D = (CC.deposit = {});
+  const round2 = (n) => Math.round(n * 100) / 100;
+  const num = (v) => typeof v === "number" && Number.isFinite(v);
+  const nows = (s) => String(s || "").replace(/\s+/g, "").toLowerCase();
+
+  /** 存/提/轉 values of the ledger's Bank sheet. */
+  D.DIRS = ["存款", "提款", "轉帳"];
+  D.TWD = "TWD";
+
+  /* ------------------------------ registry ------------------------------ */
+  D.list = [];
+  /** register({ id, name, keys: [text only this bank's deposit statements carry], parse(read) → Statement }) */
+  D.register = (p) => {
+    const i = D.list.findIndex((x) => x.id === p.id);
+    if (i >= 0) D.list[i] = p; else D.list.push(p);
+  };
+  D.byId = (id) => D.list.find((p) => p.id === id) || null;
+  /**
+   * The parser whose keys appear most often in the statement's text. A parser needs at least two of its keys (one when it
+   * has only one): a single shared phrase must not take a card statement or another bank's file. A tie or no match → null.
+   * `read.text` is already NFKC and lower-case; keys are compared without spaces.
+   */
+  D.detect = (read) => {
+    const text = nows(read && read.text);
+    let best = null, bestN = 0, tie = false;
+    for (const p of D.list) {
+      const n = p.keys.reduce((a, k) => a + (text.includes(nows(k)) ? 1 : 0), 0);
+      if (n < Math.min(2, p.keys.length)) continue;
+      if (n > bestN) { best = p; bestN = n; tie = false; } else if (n === bestN) tie = true;
+    }
+    return best && !tie ? best : null;
+  };
+
+  /* ------------------------------ accounts ------------------------------ */
+  /** Account number as printed, without spaces; a foreign account carries its currency (one number can hold several): the key a bank + account is known by. */
+  D.accountKey = (bankId, no, ccy) => bankId + ":" + String(no || "").replace(/\s+/g, "") + (ccy && ccy !== D.TWD ? "|" + ccy : "");
+  const digits = (no) => String(no || "").replace(/[\s-]+/g, "");
+  /** Same account printed two ways: each '*' (or X) stands for one digit, so 400100***277 matches 400100522277 when every visible character agrees. */
+  D.sameNo = (a, b) => {
+    const x = digits(a), y = digits(b);
+    if (!x || x.length !== y.length) return false;
+    const hid = (c) => c === "*" || c === "X" || c === "x";
+    for (let i = 0; i < x.length; i++) if (!hid(x[i]) && !hid(y[i]) && x[i] !== y[i]) return false;
+    return true;
+  };
+  /** The digits shown at the end of a (masked) account number: after the last '*', else the last four. */
+  D.tail = (no) => {
+    const s = String(no || "").replace(/\s+/g, "");
+    const m = /(\d+)$/.exec(s);
+    if (!m) return "";
+    return /\*/.test(s) ? m[1] : m[1].slice(-4);
+  };
+  /** Name used as 帳戶名稱: the user's own (settings.accounts[key]) or '<銀行><尾碼>' plus the currency unless TWD. */
+  D.accountName = (bankId, bankName, acct, s) => {
+    const names = (s && s.accounts) || {}, key = D.accountKey(bankId, acct.no, acct.ccy);
+    let own = names[key];
+    if (!own) {   // a name given for the masked number also finds the full one (and the reverse), same bank and currency
+      const hit = Object.keys(names).find((k) => {
+        const m = /^([^:]*):([^|]*)(?:\|(.*))?$/.exec(k);
+        return m && m[1] === bankId && (m[3] || D.TWD) === (acct.ccy || D.TWD) && D.sameNo(m[2], acct.no);
+      });
+      if (hit) own = names[hit];
+    }
+    if (own) return own;
+    return bankName + D.tail(acct.no) + (acct.ccy && acct.ccy !== D.TWD ? "(" + acct.ccy + ")" : "");
+  };
+
+  /* ------------------------------ reconcile ------------------------------ */
+  /**
+   * Check one account. Needs an opening balance (or none and no rows) and the rows' running balances.
+   * → { ok, checked, issue? }.  checked=false: only a balance is known, nothing to compare.
+   */
+  D.reconcileAccount = (a) => {
+    const rows = a.rows || [];
+    if (!rows.length) {
+      if (num(a.opening) && num(a.closing)) return Math.abs(a.opening - a.closing) < 0.005 ? { ok: true, checked: true } : { ok: false, checked: true, issue: `月初 ${a.opening} 與月底 ${a.closing} 不同，但沒有任何明細` };
+      return { ok: true, checked: false };
+    }
+    if (!num(a.opening)) return { ok: false, checked: false, issue: "有明細但找不到月初餘額" };
+    let bal = a.opening;
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      if (!num(r.amount)) return { ok: false, checked: true, issue: `第 ${i + 1} 筆（${r.date || "?"} ${r.desc || ""}）金額讀不出來` };
+      const want = round2(bal + r.amount);
+      if (num(r.balance) && Math.abs(r.balance - want) >= 0.005) return { ok: false, checked: true, issue: `第 ${i + 1} 筆（${r.date || "?"} ${r.desc || ""}）餘額 ${r.balance}，應為 ${want}` };
+      bal = num(r.balance) ? r.balance : want;
+    }
+    if (num(a.closing) && Math.abs(bal - a.closing) >= 0.005) return { ok: false, checked: true, issue: `明細算出月底 ${round2(bal)}，帳單寫 ${a.closing}` };
+    return { ok: true, checked: true };
+  };
+
+  /** Statement-level result in the shape the app already uses for a file: {total, expect, ok} plus the per-account results. */
+  D.reconcile = (st) => {
+    const accounts = (st.accounts || []).map((a) => Object.assign({ no: a.no }, D.reconcileAccount(a)));
+    let total = 0, expect = 0;
+    for (const a of st.accounts || []) if ((a.rows || []).length && num(a.opening) && num(a.closing)) {
+      total += a.rows.reduce((s, r) => s + r.amount, 0); expect += a.closing - a.opening;
+    }
+    return { total: round2(total), expect: round2(expect), ok: !!(st.accounts || []).length && accounts.every((x) => x.ok), accounts };
+  };
+
+  /* ------------------------------ output rows ------------------------------ */
+  /** OutRow[] for the 轉帳 sheet: one per transaction, amount positive, type = 存款 | 提款 (editable to 轉帳). */
+  D.process = (st, src, s, file) => {
+    const X = CC.exporter, out = [];
+    let k = 0;
+    for (const a of st.accounts || []) {
+      const card = D.accountName(src.id, src.name, a, s);
+      for (const r of a.rows || []) {
+        out.push({
+          id: (file || "deposit") + "#" + k++, file: file || "", bank: src.id, sheet: X ? X.BANK_SHEET : "轉帳",
+          date: r.date || null, type: r.amount >= 0 ? "存款" : "提款", desc: String(r.desc || "").trim(), descRaw: String(r.desc || "").trim(),
+          card, inst: null, amount: round2(Math.abs(r.amount)), kind: "deposit", ccy: a.ccy || D.TWD, bal: num(r.balance) ? r.balance : null,
+          guess: false, ocr: false, confirmed: false, crop: null,
+        });
+      }
+    }
+    return out;
+  };
+
+  /* ------------------------------ balances ------------------------------ */
+  /**
+   * One line per account over the given files ([{name, bank:{id,name}, st, rec}]): opening, money in, money out, closing.
+   * status: 'ok' (checked and right), 'bad' (checked, does not add up), 'balance' (a balance only, nothing to check).
+   */
+  D.balanceRows = (files, s) => {
+    const out = [], score = (x) => (x.count ? 2 : 0) + (x.opening != null ? 1 : 0);
+    for (const f of files || []) {
+      if (!f.st || !f.st.accounts || !f.bank) continue;
+      for (const a of f.st.accounts) {
+        const rows = a.rows || [], r = D.reconcileAccount(a);
+        const line = {
+          bank: f.bank.name, bankId: f.bank.id, account: D.accountName(f.bank.id, f.bank.name, a, s), no: a.no, kind: a.kind || "", ccy: a.ccy || D.TWD,
+          opening: num(a.opening) ? a.opening : null,
+          inAmt: round2(rows.filter((x) => x.amount > 0).reduce((t, x) => t + x.amount, 0)),
+          outAmt: round2(rows.filter((x) => x.amount < 0).reduce((t, x) => t - x.amount, 0)), // from 0 upward: never -0
+          closing: num(a.closing) ? a.closing : null, count: rows.length,
+          status: !r.checked && r.ok ? "balance" : r.ok ? "ok" : "bad", issue: r.issue || "", file: f.name || "",
+          month: String((f.st && f.st.closing) || "").slice(0, 7),
+        };
+        // the same account in another statement of the same month, one of them only a balance list (a balance list and a
+        // transaction statement): one line, the one with transactions; two different closing balances are a mismatch worth a look.
+        // Two statements that both have transactions, or of two months, stay separate lines.
+        const at = out.findIndex((x) => x.bankId === line.bankId && x.ccy === line.ccy && x.file !== line.file && x.month === line.month
+          && (!x.count || !line.count) && D.sameNo(x.no, line.no));
+        if (at < 0) { out.push(line); continue; }
+        const keep = score(line) > score(out[at]) ? line : out[at], other = keep === line ? out[at] : line;
+        if (keep.closing != null && other.closing != null && Math.abs(keep.closing - other.closing) >= 0.005 && keep.status !== "bad") {
+          keep.status = "bad"; keep.issue = `兩份對帳單的月底餘額不同：${keep.file} ${keep.closing}、${other.file} ${other.closing}`;
+        }
+        out[at] = keep;
+      }
+    }
+    return out;
+  };
+})(globalThis);

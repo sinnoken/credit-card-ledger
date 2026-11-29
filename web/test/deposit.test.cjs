@@ -1,0 +1,175 @@
+// node test/deposit.test.cjs — CC.deposit on synthetic statements (all names, numbers and amounts are made up)
+const path = require('path');
+const assert = require('assert');
+
+globalThis.pdfjsLib = globalThis.pdfjsLib || {};
+globalThis.ExcelJS = require(path.join(__dirname, '../vendor/exceljs.min.js'));
+const CC = require('./node_env.cjs')(['core.js', 'settings.js', 'classify.js', 'export.js', 'deposit.js']);
+const D = CC.deposit, E = CC.exporter;
+
+let pass = 0, fail = 0;
+async function t(name, fn) {
+  try { await fn(); pass++; console.log('  ok   ' + name); }
+  catch (e) { fail++; console.log('  FAIL ' + name + '\n       ' + (e && e.stack || e).toString().split('\n').slice(0, 6).join('\n       ')); }
+}
+
+const bank = { id: 'xbk', name: '範例銀行' };
+const twd = { no: '123456***101', kind: '活期儲蓄', ccy: 'TWD', opening: 1000, closing: 1250, rows: [
+  { date: '2026-10-05', desc: '薪資', amount: 500, balance: 1500 },
+  { date: '2026-10-20', desc: 'ATM 提款', amount: -250, balance: 1250 }] };
+const usd = { no: '987654***321', kind: '外匯活期', ccy: 'USD', opening: 100, closing: 90.5, rows: [{ date: '2026-10-09', desc: '手續費', amount: -9.5, balance: 90.5, rate: 32.1 }] };
+const only = { no: '555000***777', kind: '定期存款', ccy: 'TWD', opening: null, closing: 2500000, rows: [] };
+const st = { bank: 'xbk', closing: '2026-10-31', accounts: [twd, usd, only] };
+
+(async () => {
+  console.log('deposit.test');
+
+  await t('account key, printed tail and default name (currency suffix unless TWD, user name wins)', () => {
+    assert.strictEqual(D.accountKey('xbk', '123 456***101'), 'xbk:123456***101');
+    assert.strictEqual(D.tail('123456***101'), '101');            // the digits after the mask
+    assert.strictEqual(D.tail('30000000042'), '0042');            // unmasked: last four
+    assert.strictEqual(D.tail('90001234****53'), '53');
+    assert.strictEqual(D.accountName('xbk', '範例銀行', twd, {}), '範例銀行101');
+    assert.strictEqual(D.accountName('xbk', '範例銀行', usd, {}), '範例銀行321(USD)');
+    assert.strictEqual(D.accountName('xbk', '範例銀行', twd, { accounts: { 'xbk:123456***101': '薪轉戶' } }), '薪轉戶');
+  });
+
+  await t('reconcileAccount: opening + rows = closing with every running balance; a balance-only account is not checked', () => {
+    assert.deepStrictEqual(D.reconcileAccount(twd), { ok: true, checked: true });
+    assert.deepStrictEqual(D.reconcileAccount(usd), { ok: true, checked: true });           // decimals
+    assert.deepStrictEqual(D.reconcileAccount(only), { ok: true, checked: false });
+    const badRun = D.reconcileAccount({ ...twd, rows: [{ ...twd.rows[0], balance: 1499 }, twd.rows[1]] });
+    assert.ok(!badRun.ok && badRun.checked && /第 1 筆/.test(badRun.issue), badRun.issue);
+    const badClose = D.reconcileAccount({ ...twd, closing: 1251 });
+    assert.ok(!badClose.ok && /月底/.test(badClose.issue), badClose.issue);
+    const noOpen = D.reconcileAccount({ ...twd, opening: null });
+    assert.ok(!noOpen.ok && /月初/.test(noOpen.issue), noOpen.issue);
+    assert.ok(!D.reconcileAccount({ ...only, opening: 5, closing: 6 }).ok);                  // moved without any transaction
+    assert.ok(D.reconcileAccount({ ...twd, rows: twd.rows.map((r) => ({ ...r, balance: null })) }).ok); // no running balance printed: only the closing is checked
+    const nan = D.reconcileAccount({ ...twd, rows: [{ ...twd.rows[0], amount: NaN }, twd.rows[1]] });
+    assert.ok(!nan.ok && /金額/.test(nan.issue), nan.issue);                                             // an amount the parser could not read never passes
+  });
+
+  await t('reconcile: statement result in the shape the app uses (total, expect, ok) plus per-account results', () => {
+    const r = D.reconcile(st);
+    assert.ok(r.ok); assert.strictEqual(r.total, 240.5 + 0); // 500-250-9.5 over the two accounts that carry rows
+    assert.strictEqual(r.expect, 240.5);
+    assert.deepStrictEqual(r.accounts.map((a) => [a.no, a.ok, a.checked]), [[twd.no, true, true], [usd.no, true, true], [only.no, true, false]]);
+    const bad = D.reconcile({ accounts: [{ ...twd, closing: 9 }, usd] });
+    assert.ok(!bad.ok && !bad.accounts[0].ok && bad.accounts[1].ok);
+    assert.ok(!D.reconcile({ accounts: [] }).ok);                                              // nothing found is not a pass
+  });
+
+  await t('process: one 轉帳 row per transaction, amount positive, 存款 / 提款, account name as 帳戶名稱, currency kept', () => {
+    const rows = D.process(st, bank, { accounts: { 'xbk:123456***101': '薪轉戶' } }, 'a.pdf');
+    assert.deepStrictEqual(rows.map((r) => [r.card, r.date, r.type, r.amount, r.ccy, r.kind, r.sheet]), [
+      ['薪轉戶', '2026-10-05', '存款', 500, 'TWD', 'deposit', '轉帳'],
+      ['薪轉戶', '2026-10-20', '提款', 250, 'TWD', 'deposit', '轉帳'],
+      ['範例銀行321(USD)', '2026-10-09', '提款', 9.5, 'USD', 'deposit', '轉帳']]);
+    assert.strictEqual(new Set(rows.map((r) => r.id)).size, 3);
+    assert.ok(rows.every((r) => /^a\.pdf#\d+$/.test(r.id) && r.guess === false && r.bal != null));
+  });
+
+  await t('balanceRows: opening, in, out, closing per account with ok / bad / balance-only', () => {
+    const files = [{ name: 'a.pdf', bank, st }, { name: 'b.pdf', bank, st: { accounts: [{ ...twd, no: '123456***202', closing: 9 }] } }];
+    const b = D.balanceRows(files, {});
+    assert.deepStrictEqual(b.map((x) => [x.account, x.ccy, x.opening, x.inAmt, x.outAmt, x.closing, x.status, x.count]), [
+      ['範例銀行101', 'TWD', 1000, 500, 250, 1250, 'ok', 2],
+      ['範例銀行321(USD)', 'USD', 100, 0, 9.5, 90.5, 'ok', 1],
+      ['範例銀行777', 'TWD', null, 0, 0, 2500000, 'balance', 0],
+      ['範例銀行202', 'TWD', 1000, 500, 250, 9, 'bad', 2]]);
+  });
+
+  await t('sameNo: a masked number matches the full one (each * is one digit) when every visible character agrees', () => {
+    assert.ok(D.sameNo('400100***277', '400100522277'));
+    assert.ok(D.sameNo('400 100***277', '400100-522-277'));
+    assert.ok(!D.sameNo('400100***277', '400100522278'));        // a visible digit differs
+    assert.ok(!D.sameNo('400100***277', '40010052277'));         // different length
+    assert.ok(D.sameNo('90001234****53', '90001234****53'));
+  });
+
+  await t('account key carries the currency of a foreign account (one number, several currencies); a name set for the masked number also finds the full one', () => {
+    assert.strictEqual(D.accountKey('xbk', '123456***101', 'TWD'), 'xbk:123456***101');
+    assert.strictEqual(D.accountKey('xbk', '987654***321', 'USD'), 'xbk:987654***321|USD');
+    const s = { accounts: { 'xbk:987654***321|USD': '美金戶', 'xbk:987654***321|AUD': '澳幣戶', 'xbk:400100***277|USD': '定存A' } };
+    assert.strictEqual(D.accountName('xbk', '範例銀行', { no: '987654***321', ccy: 'USD' }, s), '美金戶');
+    assert.strictEqual(D.accountName('xbk', '範例銀行', { no: '987654***321', ccy: 'AUD' }, s), '澳幣戶');
+    assert.strictEqual(D.accountName('xbk', '範例銀行', { no: '400100522277', ccy: 'USD' }, s), '定存A');   // the same account printed in full
+    assert.strictEqual(D.accountName('xbk', '範例銀行', { no: '987654***321', ccy: 'JPY' }, s), '範例銀行321(JPY)');
+  });
+
+  await t('balanceRows: the same account in two statements is one line (the one with transactions wins); different closings mark it bad', () => {
+    const det = { no: '460070***412', kind: '外匯活期', ccy: 'USD', opening: 100, closing: 90.5, rows: [{ date: '2026-10-09', desc: '手續費', amount: -9.5, balance: 90.5 }] };
+    const sum = { no: '460070***412', kind: '外匯活期', ccy: 'USD', opening: null, closing: 90.5, rows: [] };
+    const fix = { no: '400100522277', kind: '外匯定期', ccy: 'USD', opening: null, closing: 6000, rows: [] };
+    const fixMasked = { no: '400100***277', kind: '外匯定期', ccy: 'USD', opening: null, closing: 6000, rows: [] };
+    const file = (name, accounts) => ({ name, bank, st: { closing: '2026-10-31', accounts } });
+    let b = D.balanceRows([file('sum.pdf', [sum, fixMasked]), file('det.pdf', [det, fix])], {});
+    assert.deepStrictEqual(b.map((x) => [x.no, x.status, x.count, x.file]), [['460070***412', 'ok', 1, 'det.pdf'], ['400100***277', 'balance', 0, 'sum.pdf']]);
+    b = D.balanceRows([file('sum.pdf', [{ ...sum, closing: 91 }]), file('det.pdf', [det])], {});
+    assert.strictEqual(b.length, 1); assert.strictEqual(b[0].status, 'bad'); assert.ok(/兩份/.test(b[0].issue), b[0].issue);
+    // two months of the same account, or two statements that both carry transactions: never merged
+    const oct = { name: 'oct.pdf', bank, st: { closing: '2026-10-31', accounts: [det] } };
+    const nov = { name: 'nov.pdf', bank, st: { closing: '2026-11-30', accounts: [{ ...det, opening: 90.5, closing: 80, rows: [{ date: '2026-11-02', desc: '手續費', amount: -10.5, balance: 80 }] }] } };
+    assert.strictEqual(D.balanceRows([oct, nov], {}).length, 2);
+    assert.strictEqual(D.balanceRows([{ ...oct, name: 'a.pdf' }, { ...oct, name: 'b.pdf' }], {}).length, 2);
+    const octSum = { name: 'sum.pdf', bank, st: { closing: '2026-10-30', accounts: [sum] } };
+    assert.strictEqual(D.balanceRows([octSum, oct], {}).length, 1);                                      // balance list + transactions, same month
+    assert.strictEqual(D.balanceRows([{ ...octSum, st: { closing: '2026-11-30', accounts: [sum] } }, oct], {}).length, 2); // another month
+    // different currency or different number: separate lines
+    assert.strictEqual(D.balanceRows([file('a.pdf', [det, { ...sum, ccy: 'AUD', closing: 0 }])], {}).length, 2);
+  });
+
+  await t('detect: the parser with the most keys wins (at least two of its keys); a tie or too few is no answer; spaces in the text do not matter', () => {
+    D.register({ id: 'aaa', name: 'A', keys: ['甲銀行', '綜合對帳單'], parse: () => ({}) });
+    D.register({ id: 'bbb', name: 'B', keys: ['乙銀行', '綜合對帳單'], parse: () => ({}) });
+    assert.strictEqual(D.detect({ text: '甲 銀 行 綜 合 對 帳 單' }).id, 'aaa');
+    assert.strictEqual(D.detect({ text: '綜合對帳單' }), null);                                   // one key each: below the minimum of two
+    assert.strictEqual(D.detect({ text: '甲銀行' }), null);                                        // one key of aaa is not enough, even without a rival
+    assert.strictEqual(D.detect({ text: '甲銀行乙銀行綜合對帳單' }), null);                       // both parsers reach two keys: a tie
+    assert.strictEqual(D.detect({ text: '信用卡電子帳單' }), null);
+    D.register({ id: 'ccc', name: 'C', keys: ['丙銀行存款'], parse: () => ({}) });                // a parser with a single key needs just that one
+    assert.strictEqual(D.detect({ text: '丙銀行存款對帳單' }).id, 'ccc');
+    D.list.length = 0;
+  });
+
+  await t('export: 轉帳 TSV and xlsx carry 存款 / 提款 for deposit rows and 轉帳 + 轉入銀行 for payslip rows; 繳費 ignores deposit files', async () => {
+    const dep = D.process(st, bank, {}, 'a.pdf');
+    const slip = { card: '薪轉戶', date: '2026-10-31', desc: '儲蓄提存', type: '儲蓄帳戶', amount: 1000, kind: 'deduct', sheet: '轉帳' };
+    const tsv = E.bankTSV(dep.concat([slip])).split('\n').map((l) => l.split('\t'));
+    assert.deepStrictEqual(tsv[0], E.BANK_HEAD);
+    const by = (acct, desc) => tsv.find((c) => c[0] === acct && c[2] === desc);
+    assert.deepStrictEqual(by('範例銀行101', '薪資'), ['範例銀行101', '2026/10/5', '薪資', '存款', '', '500', '']);
+    assert.deepStrictEqual(by('範例銀行101', 'ATM 提款'), ['範例銀行101', '2026/10/20', 'ATM 提款', '提款', '', '250', '']);
+    assert.deepStrictEqual(by('範例銀行321(USD)', '手續費').slice(3, 6), ['提款', '', '9.5']);
+    assert.deepStrictEqual(by('薪轉戶', '儲蓄提存'), ['薪轉戶', '2026/10/31', '儲蓄提存', '轉帳', '儲蓄帳戶', '1000', '']);
+    assert.deepStrictEqual(E.payRows([{ file: 'a.pdf', bank: 'xbk', cur: 500, kind: 'deposit' }]), []);
+    // the balance table
+    const bals = D.balanceRows([{ name: 'a.pdf', bank, st }], {});
+    const btsv = E.balanceTSV(bals).split('\n').map((l) => l.split('\t'));
+    assert.deepStrictEqual(btsv[0], E.BAL_HEAD);
+    assert.deepStrictEqual(btsv[1], ['範例銀行', '範例銀行101', 'TWD', '1000', '500', '250', '1250', 'OK', '2', 'a.pdf']);
+    assert.deepStrictEqual(btsv[3], ['範例銀行', '範例銀行777', 'TWD', '', '0', '0', '2500000', '只有餘額', '0', 'a.pdf']);
+    // the xlsx round-trips both sheets
+    const buf = await E.toXlsx(dep, [], bals);
+    const wb = new ExcelJS.Workbook(); await wb.xlsx.load(buf);
+    const wk = wb.getWorksheet('轉帳'), wl = wb.getWorksheet(E.BAL_SHEET);
+    assert.deepStrictEqual([wk.getRow(2).getCell(4).value, wk.getRow(2).getCell(5).value, wk.getRow(2).getCell(6).value], ['存款', null, 500]);
+    assert.deepStrictEqual([wl.getRow(1).getCell(2).value, wl.getRow(2).getCell(2).value, wl.getRow(2).getCell(7).value], ['帳戶', '範例銀行101', 1250]);
+    assert.ok(!(await (async () => { const w2 = new ExcelJS.Workbook(); await w2.xlsx.load(await E.toXlsx(dep, [])); return w2.getWorksheet(E.BAL_SHEET); })()), 'no 帳戶餘額 sheet without balances');
+  });
+
+  await t('settings: accounts is kept, validated and merged like cardByLast4', () => {
+    const S = CC.settings;
+    assert.deepStrictEqual(S.defaults().accounts, {});
+    const s = S.importJSON(JSON.stringify({ accounts: { 'xbk:123456***101': '薪轉戶' } }));
+    assert.deepStrictEqual(s.accounts, { 'xbk:123456***101': '薪轉戶' });
+    assert.throws(() => S.importJSON(JSON.stringify({ accounts: { k: 5 } })), /名稱必須是文字/);
+    assert.throws(() => S.importJSON(JSON.stringify({ accounts: [] })), /accounts 必須是物件/);
+    const merged = S.importJSON(JSON.stringify({ rules: [] }), s);                                // a partial import keeps what is there
+    assert.deepStrictEqual(merged.accounts, { 'xbk:123456***101': '薪轉戶' });
+  });
+
+  console.log(`\n${pass} passed, ${fail} failed`);
+  process.exit(fail ? 1 : 0);
+})();
