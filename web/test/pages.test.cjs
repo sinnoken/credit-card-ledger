@@ -56,6 +56,33 @@ const payload = (f, mimeType) => ({ name: path.basename(f), mimeType, buffer: fs
     ok(await page.evaluate(() => document.getElementById('s2').dataset.folded) === '1', 'step 2 folds once nothing is left to confirm');
     ok(await page.evaluate(() => document.activeElement.matches('#s2 .fold')), 'the folding step 2 leaves the focus on its own button');
   }
+  // bank deposit statements (private): every statement reads, adds up and no account is flagged
+  if (need(['銀行對帳單'], 'pages.test deposit statements')) {
+    await page.reload(); await page.waitForSelector('#app');
+    const dir = path.join(FIX, '銀行對帳單');
+    const deps = fs.readdirSync(dir).filter((f) => /\.pdf$/i.test(f)).map((f) => path.join(dir, f));
+    await page.setInputFiles('#file-input', deps.map((f) => payload(f, 'application/pdf')));
+    await page.waitForFunction((n) => {
+      const li = [...document.querySelectorAll('#file-list li.file')];
+      return li.length === n && li.every((x) => ['ok', 'bad', 'pw', 'unknown', 'error'].includes(x.dataset.status));
+    }, deps.length, { timeout: 120000 });
+    const st = await page.$$eval('#file-list li.file', (l) => l.map((x) => x.dataset.status));
+    ok(st.every((x) => x === 'ok'), `${deps.length} deposit statements read and add up (${st.join(',')})`);
+    const bal = await page.evaluate(() => CC.deposit.balanceRows(CC.app.state.files.filter((f) => f.kind === 'deposit'), CC.app.state.settings));
+    ok(bal.length >= 20 && bal.every((b) => b.status !== 'bad'), `account balances: ${bal.length} accounts, none flagged`);
+    ok(await page.evaluate(() => CC.app.state.rows.filter((r) => r.kind === 'deposit').length) > 0, 'deposit rows reach the 轉帳 sheet');
+    ok(await page.evaluate(() => document.getElementById('s3').dataset.folded === '0') && !(await page.isHidden('#btn-bal')), 'step 3 is open with 複製餘額 once balances exist');
+    // 套用到同摘要 on a deposit row stays among deposit rows and learns nothing; an expense type never lands on a deposit row
+    const same = await page.evaluate(() => {
+      const S = CC.app.state, dep = S.rows.find((r) => r.kind === 'deposit' && r.desc), before = JSON.stringify(S.settings.learned);
+      dep.type = '轉帳'; CC.app.applySame(dep.id);
+      const learnedSame = JSON.stringify(S.settings.learned) === before, depType = dep.type;
+      const card = { id: 'x:card', kind: 'purchase', sheet: '浮動', desc: dep.desc, type: '餐飲', card: 'c', amount: 1, guess: false, confirmed: false, fid: dep.fid };
+      S.rows.push(card); CC.app.applySame(card.id); S.rows.pop();
+      return { learnedSame, depType, depAfter: dep.type, dirs: CC.deposit.DIRS };
+    });
+    ok(same.learnedSame && same.depType === '轉帳' && same.dirs.includes(same.depAfter), `套用到同摘要: deposit rows learn nothing and keep 存款/提款/轉帳 (${same.depAfter})`);
+  }
   ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close(); srv.close();
   console.log(`\n${pass} passed, ${fail} failed`);

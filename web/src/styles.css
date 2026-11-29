@@ -145,6 +145,17 @@ kbd {
 .empty .sub { color: var(--muted); font-size: 13px; }
 .empty.done p:first-child { font-weight: 700; color: var(--ok-ink); }
 
+/* ---------- bank deposit statements: accounts and balances ---------- */
+.accts { border-collapse: collapse; font-size: 13px; width: 100%; }
+.accts th, .accts td { padding: 4px 10px; border-bottom: 1px solid var(--rule); text-align: left; white-space: nowrap; }
+.accts th { color: var(--muted); font-weight: 500; }
+.accts td.n { text-align: right; font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.accts tr.bad td { background: var(--bad-bg); color: var(--bad-ink); }
+.bal { border: 1px solid var(--rule); background: var(--surface); }
+.bal summary { cursor: pointer; padding: 6px 12px; font-size: 14px; }
+.bal-wrap { overflow-x: auto; max-height: 40vh; overflow-y: auto; padding: 0 12px 8px; }
+.file-more .accts { margin: 8px 0; }
+
 /* ---------- step 1 ---------- */
 .intake { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; }
 .drop {

@@ -12,7 +12,7 @@
         <span class="brand-mark" aria-hidden="true">帳</span>
         <div>
           <h1>帳單轉帳本</h1>
-          <p class="brand-sub">信用卡 PDF 帳單 → 活頁簿「固定」「浮動」</p>
+          <p class="brand-sub">PDF 帳單 → 活頁簿「固定」「浮動」「轉帳」</p>
         </div>
       </div>
       <ol class="steps" id="steps" aria-label="進度">
@@ -40,7 +40,7 @@
         <label class="drop" id="drop" for="file-input">
           <input type="file" id="file-input" accept="application/pdf,.pdf,.eml,message/rfc822" multiple>
           <span class="drop-title">把這個月的帳單 PDF 拖到這裡</span>
-          <span class="drop-sub">或點這裡選檔，可以一次選多份。薪資單信件（.eml）也可以一起放。放入後會自動開始讀取。</span>
+          <span class="drop-sub">或點這裡選檔，可以一次選多份。薪資單信件（.eml）與銀行存款對帳單也可以一起放。放入後會自動開始讀取。</span>
           <span class="drop-banks" id="drop-banks"></span>
         </label>
 
@@ -66,8 +66,8 @@
 
       <div class="files" id="files">
         <div class="empty" id="files-empty">
-          <p>還沒有帳單。放入後每份 PDF 會在這裡列一行：銀行、結帳日、筆數，以及核對結果。</p>
-          <p class="sub">核對方式：明細合計（含繳款）必須等於「本期應繳 − 上期應繳」，相符才算通過。</p>
+          <p>還沒有帳單。放入後每份 PDF 會在這裡列一行：銀行、結帳日（存款對帳單是資料截止日）、筆數，以及核對結果。</p>
+          <p class="sub">核對方式：信用卡帳單的明細合計（含繳款）必須等於「本期應繳 − 上期應繳」；存款對帳單每個帳戶的「月初 + 存入 − 支出」必須等於月底餘額、逐筆餘額要接得上。相符才算通過。</p>
         </div>
         <ul class="file-list" id="file-list"></ul>
       </div>
@@ -152,8 +152,16 @@
             <button type="button" class="btn" id="btn-pay" disabled>複製繳費</button>
             <button type="button" class="btn" id="btn-income" disabled hidden>複製收入</button>
             <button type="button" class="btn" id="btn-bank" disabled hidden>複製轉帳</button>
+            <button type="button" class="btn" id="btn-bal" disabled hidden>複製餘額</button>
           </div>
           <p class="hint" id="export-hint">Excel 檔含「固定」「浮動」「核對結果」「繳費」四張工作表。複製的內容含標題列，可直接貼到活頁簿。</p>
+          <details class="bal" id="bal-box" hidden>
+            <summary id="bal-title">帳戶餘額</summary>
+            <div class="bal-wrap"><table class="accts">
+              <thead><tr><th scope="col">銀行</th><th scope="col">帳戶</th><th scope="col">幣別</th><th scope="col">月初</th><th scope="col">存入</th><th scope="col">支出</th><th scope="col">月底</th><th scope="col">核對</th></tr></thead>
+              <tbody id="bal-body"></tbody>
+            </table></div>
+          </details>
           <p class="note" id="export-msg" role="status" hidden></p>
           <div class="tsv" id="tsv-box" hidden>
             <label class="lbl" for="tsv-text">無法自動複製，請按 Ctrl+C（或 ⌘C）複製下面已選取的內容</label>

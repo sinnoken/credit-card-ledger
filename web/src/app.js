@@ -8,6 +8,8 @@
   const $ = (s) => doc.querySelector(s);
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const money = (n) => (n == null || !Number.isFinite(+n) ? "—" : (+n).toLocaleString("en-US", { maximumFractionDigits: 2 }));
+  /** Account balances: whole amounts bare, anything with cents always two decimals (3,056.30 not 3,056.3). */
+  const moneyFx = (n) => (n == null || !Number.isFinite(+n) ? "—" : (+n).toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(+n) ? 0 : 2, maximumFractionDigits: 2 }));
   const ymd = (iso) => (iso ? iso.replace(/-/g, "/") : "—");
   const MANUAL = "(需人工確認)";
 
@@ -41,7 +43,7 @@
     fold: [null, null, null], // the user's open/close choice per step (null = automatic, see CC.fold)
     foldAuto: null,           // the automatic state that choice was made against
   };
-  CC.app = { state: S };
+  CC.app = { state: S, applySame: (id) => applySame(id) };
   let seq = 0;
 
   /* ------------------------------ helpers ------------------------------ */
@@ -56,10 +58,10 @@
     return out;
   };
   /** Payslip earnings pick from 收入類型 and stay on 收入; every other row picks an expense type. */
-  /** Payslip deductions may also pick a 轉入銀行 (→ 轉帳 sheet). */
-  const typesFor = (r) => (r && r.kind === "income" ? CC.payslip.incomeTypes(S.settings).map((t) => [t, "收入"])
+  /** Payslip deductions may also pick a 轉入銀行 (→ 轉帳 sheet); a bank deposit-statement row picks 存款 / 提款 / 轉帳. */
+  const typesFor = (r) => (r && r.kind === "deposit" ? CC.deposit.DIRS.map((t) => [t, "轉帳"]) : r && r.kind === "income" ? CC.payslip.incomeTypes(S.settings).map((t) => [t, "收入"])
     : r && r.kind === "deduct" ? allTypes().concat(CC.payslip.bankTargets(S.settings).map((t) => [t, "轉帳"])) : allTypes());
-  const sheetFor = (r, type) => CC.payslip.sheetFor(r, type, S.settings);
+  const sheetFor = (r, type) => (r && r.kind === "deposit" ? CC.exporter.BANK_SHEET : CC.payslip.sheetFor(r, type, S.settings));
   const errMsg = (e) => (e && (e.message || e.code)) || String(e);
   function saveSettings() { try { CC.settings.save(S.settings); } catch (e) { /* storage blocked: keep in memory */ } }
 
@@ -104,7 +106,7 @@
         S.rows = S.rows.filter((r) => r.fid !== dup.id);
         // fresh id: the old entry's ack keys (e.g. f2|error) must not carry over to the new bytes
         const wasOpen = S.openFiles.delete(dup.id);
-        Object.assign(dup, { id: "f" + ++seq, status: "queued", buf: null, file, ocrInfo: {}, bank: null, st: null, rec: null, count: null, error: null, ocrNote: null, ocrDone: false, edits: null });
+        Object.assign(dup, { id: "f" + ++seq, status: "queued", kind: eml ? "payslip" : "statement", buf: null, file, ocrInfo: {}, bank: null, st: null, rec: null, count: null, error: null, ocrNote: null, ocrDone: false, edits: null });
         if (wasOpen) S.openFiles.add(dup.id);
         added++; continue;
       }
@@ -121,6 +123,17 @@
     S.files.push({ id: "f" + ++seq, name: `貼上的薪資單 ${n}`, size: text.length, status: "queued", buf: null, file: null, text, ocrInfo: {}, kind: "payslip" });
     renderAll(); pump();
     return true;
+  }
+
+  /** Bank deposit statement (several accounts): same decrypt/read steps as a card statement, own parser and check per account. */
+  function depPhase(f, read, dep) {
+    f.kind = "deposit"; f.bank = { id: dep.id, name: dep.name };
+    f.st = dep.parse(read);
+    f.st.rows = f.st.accounts.flatMap((a) => a.rows || []); // the generic row bookkeeping (build) reads st.rows
+    f.rec = CC.deposit.reconcile(f.st);
+    f.buf = null; f.file = null;
+    freeDoc(f);
+    build(f);
   }
 
   /** Payslip (.eml bytes or pasted text) → statement; same ok/bad/warn handling as a bank statement. */
@@ -167,6 +180,8 @@
       }
       f.status = "read"; renderFiles();
       const read = await CC.pdf.read(f.doc);
+      const dep = CC.deposit.detect(read);
+      if (dep) return depPhase(f, read, dep);
       const bank = CC.banks.detect(read);
       if (!bank) { f.status = "unknown"; f.error = "不是支援的銀行，或帳單改版了"; freeDoc(f); return; }
       f.bank = bank;
@@ -230,7 +245,7 @@
     const edits = f.edits || (f.edits = {});
     for (const o of S.rows) if (o.fid === f.id) edits[o.id] = { confirmed: o.confirmed, excluded: o.excluded, user: o.user };
     let out;
-    try { out = (f.kind === "payslip" ? CC.payslip : CC.classify).process(f.st, f.bank, S.settings, f.name) || []; }
+    try { out = (f.kind === "payslip" ? CC.payslip : f.kind === "deposit" ? CC.deposit : CC.classify).process(f.st, f.bank, S.settings, f.name) || []; }
     catch (e) { f.status = "error"; f.error = "分類失敗：" + errMsg(e); out = []; }
     const kept = [];
     f.st.rows.forEach((r, i) => { if (!CC.classify.isPayment(r.desc, r.amount)) kept.push(i); });
@@ -318,6 +333,7 @@
     const key = U.norm(r.desc); let n = 0;
     for (const x of S.rows) {
       if (U.norm(x.desc) !== key) continue;
+      if ((x.kind === "deposit") !== (r.kind === "deposit")) continue; // 存款 / 提款 / 轉帳 stay among deposit rows; an expense type never lands on one
       if ((x.kind === "income") !== (r.kind === "income")) continue; // an income type never lands on an expense row
       if (r.sheet === CC.exporter.BANK_SHEET && x.kind !== "deduct") continue; // a 轉入銀行 only fits payslip deductions
       x.type = r.type; x.guess = false; x.sheet = sheetFor(x, r.type);
@@ -325,9 +341,11 @@
       if (!x.ocr || x === r) x.confirmed = true;
       n++;
     }
-    try { S.settings = CC.settings.learn(S.settings, r.desc, r.type) || S.settings; } catch (e) { /* ignore */ }
-    saveSettings();
-    S.flash = `已套用「${r.type}」到 ${n} 筆，之後同樣的摘要也會這樣分。`;
+    if (r.kind !== "deposit") { // what is learned classifies card and payslip rows; 存款 / 提款 / 轉帳 are not types of those
+      try { S.settings = CC.settings.learn(S.settings, r.desc, r.type) || S.settings; } catch (e) { /* ignore */ }
+      saveSettings();
+    }
+    S.flash = r.kind === "deposit" ? `已套用「${r.type}」到 ${n} 筆（只有這次，存款列不會記住）。` : `已套用「${r.type}」到 ${n} 筆，之後同樣的摘要也會這樣分。`;
     renderReview(); renderSettings(); focusTable();
   }
 
@@ -339,6 +357,17 @@
   function renderPw() {
     $("#pw-chips").innerHTML = S.passwords.map((p, i) =>
       `<li class="chip"><span>${esc("•".repeat(Math.min(p.length, 12)))}</span><button type="button" data-pw="${i}" aria-label="移除第 ${i + 1} 組密碼">×</button></li>`).join("");
+  }
+  /** One line per account of a deposit statement: opening, money in and out, closing, and whether it adds up. */
+  function acctTable(f) {
+    const rows = f.st.accounts.map((a) => {
+      const r = CC.deposit.reconcileAccount(a), rs = a.rows || [];
+      const inn = rs.filter((x) => x.amount > 0).reduce((t, x) => t + x.amount, 0), out = rs.filter((x) => x.amount < 0).reduce((t, x) => t - x.amount, 0);
+      return `<tr${r.ok ? "" : ' class="bad"'}><td>${esc(CC.deposit.accountName(f.bank.id, f.bank.name, a, S.settings))}</td><td>${esc(a.ccy || "TWD")}</td>
+        <td class="n">${moneyFx(a.opening)}</td><td class="n">${rs.length ? moneyFx(inn) : "—"}</td><td class="n">${rs.length ? moneyFx(out) : "—"}</td><td class="n">${moneyFx(a.closing)}</td>
+        <td>${!r.ok ? "不符" : r.checked ? "OK" : "只有餘額"}</td></tr>`;
+    }).join("");
+    return `<table class="accts"><thead><tr><th>帳戶</th><th>幣別</th><th>月初</th><th>存入</th><th>支出</th><th>月底</th><th>核對</th></tr></thead><tbody>${rows}</tbody></table>`;
   }
   function renderFiles() {
     const list = $("#file-list");
@@ -363,6 +392,12 @@
             <dt>扣項合計</dt><dd>${money(st.ded)}</dd><dt>薪資單應扣</dt><dd>${money(st.deduct)}</dd>
             <dt>原始項目</dt><dd>${st.rows.length} 筆</dd><dt>輸出</dt><dd>${f.count != null ? f.count + " 筆" : "—"}</dd></dl>`;
           if (f.status === "bad") more += `<p class="file-err">收入 − 扣項 = ${money(rc.total)}，和實發 ${money(rc.expect)} 不符，這份的項目會標紅，請對照薪資單。</p>`;
+        } else if (f.st && f.kind === "deposit") {
+          more += acctTable(f);
+          for (const a of f.st.accounts) {
+            const r = CC.deposit.reconcileAccount(a);
+            if (!r.ok) more += `<p class="file-err">${esc(CC.deposit.accountName(f.bank.id, f.bank.name, a, S.settings))}：${esc(r.issue || "核對不符")}，這份的明細會標紅，請對照對帳單。</p>`;
+          }
         } else if (f.st) {
           const rc = f.rec || {};
           const due = CC.exporter.dueOf(f.st.cur, f.st.due);
@@ -421,7 +456,7 @@
     const descCell = ed === "desc"
       ? `<input class="edit" id="edit-desc" value="${esc(r.desc)}" aria-label="摘要" autocomplete="off">`
       : `<button type="button" class="cell" data-act="desc" title="改摘要（E）">${esc(r.desc)}</button>`;
-    const amt = Math.round(r.amount);
+    const amt = r.kind === "deposit" ? r.amount : Math.round(r.amount); // a USD row keeps its cents
     let h = `<tr class="${cls}" data-id="${r.id}" aria-selected="${cur}">
       <td class="c-x"><button type="button" class="xbtn" data-act="expand" aria-expanded="${open}" aria-label="展開">▶</button></td>
       <td class="c-date">${ymd(r.date)}</td>
@@ -584,7 +619,8 @@
       if (warn && !FAILED.has(f.status)) out.push({ key: f.id + "|warn", text: `${f.name}：需核對，${warn}` });
       if (f.status === "ok") continue;
       const lbl = STATUS[f.status][0];
-      if (f.status === "bad") out.push({ key: f.id + "|bad", text: `${f.name}：${lbl}（合計 ${money(f.rec.total)}，應為 ${money(f.rec.expect)}）` });
+      if (f.status === "bad" && f.kind === "deposit") out.push({ key: f.id + "|bad", text: `${f.name}：${lbl}（${(f.rec.accounts.find((a) => !a.ok) || {}).issue || "有帳戶對不上"}）` });
+      else if (f.status === "bad") out.push({ key: f.id + "|bad", text: `${f.name}：${lbl}（合計 ${money(f.rec.total)}，應為 ${money(f.rec.expect)}）` });
       else out.push({ key: f.id + "|" + f.status, text: `${f.name}：${lbl}${f.error ? "，" + f.error : ""}，沒有匯出這份` });
     }
     const man = manualCount();
@@ -593,7 +629,21 @@
   }
   const manualCount = () => S.rows.filter((r) => !r.excluded && r.desc === MANUAL).length;
   function ackNow() { S.ack = true; S.ackSig = { keys: new Set(problems().map((p) => p.key)), man: manualCount() }; }
+  /** 帳戶餘額 lines of every deposit statement that was read (also those that did not add up: they are marked). */
+  const balanceLines = () => CC.deposit.balanceRows(S.files.filter((f) => f.kind === "deposit" && f.st && (f.status === "ok" || f.status === "bad")), S.settings);
+  function renderBalances() {
+    const b = balanceLines(), box = $("#bal-box");
+    box.hidden = !b.length; $("#btn-bal").hidden = !b.length;
+    if (!b.length) return;
+    const bad = b.filter((x) => x.status === "bad").length;
+    $("#bal-title").textContent = `帳戶餘額（${b.length} 個帳戶${bad ? "，" + bad + " 個不符" : ""}）`;
+    $("#btn-bal").textContent = `複製餘額（${b.length}）`;
+    $("#bal-body").innerHTML = b.map((x) => `<tr${x.status === "bad" ? ' class="bad"' : ""} title="${esc(x.issue)}"><td>${esc(x.bank)}</td><td>${esc(x.account)}</td><td>${esc(x.ccy)}</td>
+      <td class="n">${moneyFx(x.opening)}</td><td class="n">${x.count ? moneyFx(x.inAmt) : "—"}</td><td class="n">${x.count ? moneyFx(x.outAmt) : "—"}</td><td class="n">${moneyFx(x.closing)}</td>
+      <td>${x.status === "bad" ? "不符" : x.status === "ok" ? "OK" : "只有餘額"}</td></tr>`).join("");
+  }
   function renderExport() {
+    renderBalances();
     const rows = S.rows.filter((r) => !r.excluded), probs = problems(), running = S.busy || S.files.some((f) => !DONE.has(f.status));
     // a problem the ack did not cover (new file failed, more manual rows, etc.): ask again.
     // Fewer manual rows keep the ack (and lower the acknowledged count, so a later increase asks again).
@@ -609,7 +659,8 @@
     const fixed = rows.filter((r) => r.sheet === "固定").length, flo = rows.filter((r) => r.sheet === "浮動").length;
     const inc = rows.filter((r) => r.sheet === CC.exporter.INCOME_SHEET).length;
     const bank = rows.filter((r) => r.sheet === CC.exporter.BANK_SHEET).length;
-    const dis = !rows.length || gated || running;
+    const bals = balanceLines().length, dis = !(rows.length || bals) || gated || running;
+    $("#btn-bal").disabled = !bals || gated || running; // like the other copy buttons: not while reading or before the warning is acknowledged
     const pay = CC.exporter.payRows(checks()).length;
     $("#btn-xlsx").disabled = dis; $("#btn-fixed").disabled = dis || !fixed; $("#btn-float").disabled = dis || !flo;
     $("#btn-pay").disabled = dis || !pay; $("#btn-income").disabled = dis || !inc; $("#btn-income").hidden = !inc;
@@ -620,7 +671,7 @@
     $("#btn-bank").textContent = `複製轉帳（${bank}）`;
     const extra = (inc ? [CC.exporter.INCOME_SHEET] : []).concat(bank ? [CC.exporter.BANK_SHEET] : []);
     const pend = S.rows.filter(isPending).length;
-    $("#export-summary").textContent = !rows.length ? "等明細出來" : running ? "還在處理帳單…" :
+    $("#export-summary").textContent = !rows.length && !bals ? "等明細出來" : running ? "還在處理帳單…" :
       pend ? `還有 ${pend} 筆待確認，也可以先匯出` : "可以匯出了";
     $("#export-hint").textContent = S.dl === null
       ? "這個環境不能存檔，請用「複製固定」「複製浮動」「複製繳費」" + (inc ? "「複製收入」" : "") + (bank ? "「複製轉帳」" : "") + "，貼到活頁簿對應的工作表。複製的內容含標題列。"
@@ -635,11 +686,11 @@
     return S.files.map((f) => ({
       file: f.name, bank: f.bank ? f.bank.name : "", closing: f.st ? f.st.closing : null,
       prev: f.st ? f.st.prev : null, cur: f.st ? f.st.cur : null, due: f.st ? f.st.due : null,
-      card: f.kind === "payslip" ? ((S.rows.find((r) => r.fid === f.id) || {}).card || "") // account as rebuilt from settings
+      card: f.kind === "deposit" ? "" : f.kind === "payslip" ? ((S.rows.find((r) => r.fid === f.id) || {}).card || "") // account as rebuilt from settings
         : f.bank ? ((S.settings.cards || {})[f.bank.id] || {}).name || f.bank.card : "",
       total: f.rec ? f.rec.total : null, expect: f.rec ? f.rec.expect : null,
       ok: fileOk(f), count: f.count || 0, // a statement warn (st.warn) is not "OK" in 核對結果
-      kind: f.kind, // a payslip's 實發 is not a bill: kept out of 繳費
+      kind: f.kind, // a payslip's 實發 and a deposit account are not bills: kept out of 繳費
       error: f.status === "ok" ? (warnOf(f) ? "需核對：" + warnOf(f) : undefined)
         : f.status === "bad" ? (warnOf(f) ? "不符，請檢查；需核對：" + warnOf(f) : undefined)
         : (STATUS[f.status][0] + (f.error ? "：" + f.error : "")),
@@ -651,7 +702,7 @@
   async function doXlsx() {
     const btn = $("#btn-xlsx"); btn.disabled = true; msg("#export-msg", "產生 Excel 中…");
     try {
-      const buf = await CC.exporter.toXlsx(exportRows(), checks());
+      const buf = await CC.exporter.toXlsx(exportRows(), checks(), balanceLines());
       const close = S.files.map((f) => f.st && f.st.closing).filter(Boolean).sort().pop() || new Date().toISOString().slice(0, 10);
       const name = `信用卡明細_${close.slice(0, 4)}${close.slice(5, 7)}.xlsx`;
       await CC.exporter.save(name, buf);
@@ -660,9 +711,9 @@
     renderExport(); renderSteps();
   }
   function doCopy(sheet) {
-    const X = CC.exporter, pay = sheet === "繳費", box = $("#tsv-box"), ta = $("#tsv-text");
-    const rows = pay ? X.payRows(checks()) : exportRows(sheet);
-    const tsv = pay ? X.payTSV(checks()) : sheet === X.INCOME_SHEET ? X.incomeTSV(rows) : sheet === X.BANK_SHEET ? X.bankTSV(rows) : X.toTSV(rows);
+    const X = CC.exporter, pay = sheet === "繳費", bal = sheet === X.BAL_SHEET, box = $("#tsv-box"), ta = $("#tsv-text");
+    const rows = pay ? X.payRows(checks()) : bal ? balanceLines() : exportRows(sheet);
+    const tsv = pay ? X.payTSV(checks()) : bal ? X.balanceTSV(rows) : sheet === X.INCOME_SHEET ? X.incomeTSV(rows) : sheet === X.BANK_SHEET ? X.bankTSV(rows) : X.toTSV(rows);
     const fallback = () => {
       box.hidden = false; ta.value = tsv; ta.focus(); ta.select();
       msg("#export-msg", `瀏覽器不讓程式寫入剪貼簿，${sheet} ${rows.length} 筆已選取在下面，請自行複製。`, "bad");
@@ -670,7 +721,12 @@
     try {
       const p = g.navigator.clipboard && g.navigator.clipboard.writeText(tsv);
       if (!p) return fallback();
-      p.then(() => { box.hidden = true; S.exported = true; msg("#export-msg", `已複製${sheet} ${rows.length} 筆（含標題列），貼到活頁簿「${CC.settings.sheetLabel(sheet)}」工作表。`, "ok"); renderSteps(); }, fallback);
+      p.then(() => {
+        box.hidden = true; S.exported = true;
+        msg("#export-msg", bal ? `已複製${sheet} ${rows.length} 筆（含標題列），貼到任一空白工作表對照；帳本本身沒有這張表。`
+          : `已複製${sheet} ${rows.length} 筆（含標題列），貼到活頁簿「${CC.settings.sheetLabel(sheet)}」工作表。`, "ok");
+        renderSteps();
+      }, fallback);
     } catch (e) { fallback(); }
   }
 
@@ -690,7 +746,7 @@
   function applyFold() {
     const running = S.busy || S.files.some((f) => !DONE.has(f.status));
     const auto = CC.fold.auto({
-      files: S.files.length, running, rows: S.rows.length,
+      files: S.files.length, running, rows: S.rows.length + balanceLines().length, // balance lines also give step 3 something to export
       problems: S.files.filter((f) => DONE.has(f.status) && !fileOk(f)).length,
       pending: S.rows.filter(isPending).length,
     });
@@ -857,6 +913,7 @@
     $("#btn-pay").addEventListener("click", () => doCopy("繳費"));
     $("#btn-income").addEventListener("click", () => doCopy(CC.exporter.INCOME_SHEET));
     $("#btn-bank").addEventListener("click", () => doCopy(CC.exporter.BANK_SHEET));
+    $("#btn-bal").addEventListener("click", () => doCopy(CC.exporter.BAL_SHEET));
     $("#slip-add").addEventListener("click", () => {
       const ta = $("#slip-text");
       if (addSlipText(ta.value)) ta.value = ""; // the pasted payslip is not left on screen
