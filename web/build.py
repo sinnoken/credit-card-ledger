@@ -5,7 +5,7 @@ dist/test.html   -> same page with doctype+charset for local Playwright tests
 """
 import os, shutil
 H = os.path.dirname(os.path.abspath(__file__))
-ORDER = ["core.js", "banks.js", "ocr.js", "settings.js", "classify.js", "payslip.js", "export.js", "fold.js", "app.js"]
+ORDER = ["core.js", "banks.js", "ocr.js", "settings.js", "classify.js", "payslip.js", "export.js", "fold.js", "deposit.js", "dep_bot.js", "dep_ctbc.js", "dep_first.js", "dep_fubon.js", "dep_ktb.js", "dep_mega.js", "dep_tcb.js", "dep_tsb.js", "app.js"]
 tpl = open(os.path.join(H, "src/template.html"), encoding="utf-8").read()
 css = open(os.path.join(H, "src/styles.css"), encoding="utf-8").read()
 js = "\n".join(f"/* ===== {m} ===== */\n" + open(os.path.join(H, "src", m), encoding="utf-8").read() for m in ORDER)

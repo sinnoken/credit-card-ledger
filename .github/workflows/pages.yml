@@ -52,6 +52,15 @@ jobs:
           node test/banks_edge.test.cjs
           node test/logic.test.cjs
           node test/payslip.test.cjs
+          node test/deposit.test.cjs
+          node test/dep_bot.test.cjs
+          node test/dep_ctbc.test.cjs
+          node test/dep_first.test.cjs
+          node test/dep_fubon.test.cjs
+          node test/dep_ktb.test.cjs
+          node test/dep_mega.test.cjs
+          node test/dep_tcb.test.cjs
+          node test/dep_tsb.test.cjs
 
       - uses: actions/configure-pages@v5
 

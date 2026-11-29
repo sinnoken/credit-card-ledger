@@ -7,12 +7,14 @@ node test/banks.test.cjs        # 7 家銀行解析
 node test/banks_edge.test.cjs   # 合作金庫補 0、缺結帳日、繳款截止日等邊界情況（合成資料）
 node test/logic.test.cjs        # 分類、核對、設定匯入匯出、xlsx／TSV
 node test/payslip.test.cjs      # 薪資單 .eml／貼上內文 → 收入、固定與轉帳
+node test/deposit.test.cjs      # 銀行存款對帳單：逐戶核對、轉成轉帳列、帳戶餘額彙整（合成資料）
+node test/dep_<銀行>.test.cjs   # 各家存款解析器（bot ctbc first fubon ktb mega tcb tsb，合成版面）
 node test/ocr.test.cjs          # 瀏覽器 OCR（Playwright + Chromium）
 bash scripts/py.sh build.py && node test/e2e.test.cjs   # 整頁流程（Playwright）
 node test/pages.test.cjs        # dist/site 以一般網站方式執行（無 claude.ai 功能、瀏覽器下載）
 ```
 
-CI（`.github/workflows/pages.yml`）只跑前四個合成資料的測試。
+CI（`.github/workflows/pages.yml`）只跑合成資料的測試（`banks`、`banks_edge`、`logic`、`payslip`、`deposit`、`dep_<銀行>`）。
 
 `ocr`、`e2e`、`pages` 需要 Playwright 與 Chromium（`npm i -g playwright`、`npx playwright install chromium`）。套件裝在全域時，先設 `NODE_PATH="$(npm root -g)"`，測試裡的 `require('playwright')` 才找得到。
 
@@ -24,6 +26,7 @@ CI（`.github/workflows/pages.yml`）只跑前四個合成資料的測試。
 | `banks_edge` | 合成資料的邊界情況；真實帳單的繳款截止日對照 `expected_due.json` |
 | `logic` | 用 `expected.json` 的原始列（加上從 `分類參考.xlsx` 學到的分類）跑 `process()`，輸出與 `expected.json` 的 `output` 逐筆一致；xlsx 可用 ExcelJS 讀回；有 `帳本.xlsx` 時，複製固定／浮動／收入／轉帳的欄位與帳本表頭（第 1 列）逐欄相同 |
 | `payslip` | 合成的代碼式、HTML、一般格式薪資單與 MIME 解碼；合成活頁簿的「轉帳」學習；真實 `.eml` 核對不出警告，搭配 `帳本.xlsx` 時分類與工作表正確 |
+| `deposit` | 合成帳戶：月初＋存入−支出＝月底與逐筆餘額、只有餘額的帳戶不核對、轉成轉帳列與帳戶餘額、匯出欄位 |
 | `ocr` | 中信、合庫的說明欄辨識後，與 Python 版相同或相似度 ≥ 0.8 |
 | `e2e` | 放入所有 PDF，筆數與 `expected.json` 相同、每份帳單核對通過、能匯出 xlsx（模擬 `downloads`） |
 | `pages` | 建置出的網站在一般瀏覽器可用 |
@@ -43,7 +46,7 @@ CI（`.github/workflows/pages.yml`）只跑前四個合成資料的測試。
 | `帳本.xlsx` | 含「收入」「轉帳」工作表的活頁簿，給薪資單測試用（選用） |
 | `2026 SavingBook v3.5a 優化版空白 v8.xlsm` | 實際使用的帳本格式（空白版），工作表 `Spend1`／`Spend2`／`Incomes`／`Bank` 對應程式的浮動／固定／收入／轉帳；欄位依它定義，目前沒有測試讀它；改動與效能紀錄見 [LEDGER.md](LEDGER.md)，改過的版本放旁邊（檔名加 `-rc1`） |
 | `expected_due.json` | 各帳單的繳款截止日，照紙本手填，例如 `{"TSB.pdf": "2026-11-02", "FUBON.pdf": null}`（`null` 是無需繳款；選用） |
-| `銀行對帳單/*.pdf` | 存款對帳單歸檔（沒有測試讀它） |
+| `銀行對帳單/*.pdf` | 解密後的銀行存款對帳單；`pages` 測試把它們全部放進頁面，檢查每份都讀取、核對通過，帳戶餘額沒有標不符（選用） |
 
 `web/test/out/` 是 e2e 的截圖，內容含帳單明細，同樣不進版控。
 
