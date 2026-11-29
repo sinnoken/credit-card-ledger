@@ -85,11 +85,11 @@
   /* 帳戶餘額 sort: same cycle as the review table; a missing number (—) stays last whichever way */
   const BAL_STATUS_ORDER = { bad: 0, ok: 1, balance: 2 };
   const BAL_KEYS = {
-    bank: (x) => x.bank, account: (x) => x.account, ccy: (x) => x.ccy, status: (x) => BAL_STATUS_ORDER[x.status],
+    bank: (x) => x.bank, account: (x) => x.account, ccy: (x) => x.ccy, asOf: (x) => x.asOf, status: (x) => BAL_STATUS_ORDER[x.status],
     opening: (x) => x.opening, in: (x) => (x.count ? x.inAmt : null), out: (x) => (x.count ? x.outAmt : null), closing: (x) => x.closing,
   };
   const SUM_KEYS = {
-    bank: (x) => x.bank, accounts: (x) => x.accounts, twd: (x) => x.twd, fxTwd: (x) => (x.fx.length ? x.fxTwd : null), total: (x) => x.total, bad: (x) => x.bad,
+    bank: (x) => x.bank, asOf: (x) => x.to, accounts: (x) => x.accounts, twd: (x) => x.twd, fxTwd: (x) => (x.fx.length ? x.fxTwd : null), total: (x) => x.total, bad: (x) => x.bad,
   };
   /** Lines sorted by s = {key, dir} over keys (a missing value stays last); null = the given order. */
   function sortLines(list, s, keys) {
@@ -676,7 +676,7 @@
     $("#btn-bal").textContent = bank ? `複製彙整（${sums.rows.length} 家）` : `複製餘額（${b.length}）`;
     renderSums(sums);
     markSort("#bal-head", "data-bsort", S.balSort);
-    $("#bal-body").innerHTML = sortLines(b, S.balSort, BAL_KEYS).map((x) => `<tr${x.status === "bad" ? ' class="bad"' : ""} title="${esc(x.issue)}"><td>${esc(x.bank)}</td><td>${esc(x.account)}</td><td>${esc(x.ccy)}</td>
+    $("#bal-body").innerHTML = sortLines(b, S.balSort, BAL_KEYS).map((x) => `<tr${x.status === "bad" ? ' class="bad"' : ""} title="${esc(x.issue)}"><td>${esc(x.bank)}</td><td>${esc(x.account)}</td><td>${esc(x.ccy)}</td><td>${ymd(x.asOf)}</td>
       <td class="n">${moneyFx(x.opening)}</td><td class="n">${x.count ? moneyFx(x.inAmt) : "—"}</td><td class="n">${x.count ? moneyFx(x.outAmt) : "—"}</td><td class="n">${moneyFx(x.closing)}</td>
       <td>${x.status === "bad" ? "不符" : x.status === "ok" ? "OK" : "只有餘額"}</td></tr>`).join("");
   }
@@ -686,10 +686,10 @@
     const state = (x) => (x.bad ? x.bad + " 個不符" : x.missing.length ? "缺匯率" : "OK");
     markSort("#sum-head", "data-ssort", S.sumSort);
     $("#sum-body").innerHTML = sortLines(sums.rows, S.sumSort, SUM_KEYS).map((x) => `<tr${x.bad || x.missing.length ? ' class="bad"' : ""}>
-      <td>${esc(x.bank)}</td><td class="n">${x.accounts}</td><td class="n">${twd(x.twd)}</td><td class="n">${fx(x)}</td>
+      <td>${esc(x.bank)}</td><td>${CC.deposit.asOfText(x, ymd) || "—"}</td><td class="n">${x.accounts}</td><td class="n">${twd(x.twd)}</td><td class="n">${fx(x)}</td>
       <td class="n">${x.fx.length ? twd(x.fxTwd) : "—"}</td><td class="n">${twd(x.total)}</td><td>${state(x)}</td></tr>`).join("");
     const t = sums.total;
-    $("#sum-foot").innerHTML = `<tr><td>總計</td><td class="n">${t.accounts}</td><td class="n">${twd(t.twd)}</td><td></td>
+    $("#sum-foot").innerHTML = `<tr><td>總計</td><td>${CC.deposit.asOfText(t, ymd) || "—"}</td><td class="n">${t.accounts}</td><td class="n">${twd(t.twd)}</td><td></td>
       <td class="n">${twd(t.fxTwd)}</td><td class="n">${twd(t.total)}</td><td>${state(t)}</td></tr>`;
     const used = new Map();
     for (const r of sums.rows) for (const y of r.fx) if (!used.has(y.ccy)) used.set(y.ccy, y);

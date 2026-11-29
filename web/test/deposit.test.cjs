@@ -138,15 +138,16 @@ const st = { bank: 'xbk', closing: '2026-10-31', accounts: [twd, usd, only] };
     const bals = D.balanceRows([{ name: 'a.pdf', bank, st }], {});
     const btsv = E.balanceTSV(bals).split('\n').map((l) => l.split('\t'));
     assert.deepStrictEqual(btsv[0], E.BAL_HEAD);
-    assert.deepStrictEqual(btsv[1], ['範例銀行', '範例銀行101', 'TWD', '1000', '500', '250', '1250', 'OK', '2', 'a.pdf']);
-    assert.deepStrictEqual(btsv[3], ['範例銀行', '範例銀行777', 'TWD', '', '0', '0', '2500000', '只有餘額', '0', 'a.pdf']);
+    assert.deepStrictEqual(btsv[1], ['範例銀行', '範例銀行101', 'TWD', '2026/10/31', '1000', '500', '250', '1250', 'OK', '2', 'a.pdf']); // 基準日 = the statement's closing date
+    assert.deepStrictEqual(btsv[3], ['範例銀行', '範例銀行777', 'TWD', '2026/10/31', '', '0', '0', '2500000', '只有餘額', '0', 'a.pdf']);
     // the xlsx round-trips both sheets
     const buf = await E.toXlsx([], [], bals);
     const wb = new ExcelJS.Workbook(); await wb.xlsx.load(buf);
     const wl = wb.getWorksheet(E.BAL_SHEET);
     assert.ok(!wb.getWorksheet('轉帳'), 'no 轉帳 sheet from balances alone');
-    assert.deepStrictEqual([wl.getRow(1).getCell(2).value, wl.getRow(2).getCell(2).value, wl.getRow(2).getCell(7).value], ['帳戶', '範例銀行101', 1250]);
-    assert.ok(/^A1:J1$/.test(String(wl.autoFilter)), 'the 帳戶餘額 header carries Excel filter buttons (sort in Excel): ' + JSON.stringify(wl.autoFilter));
+    assert.deepStrictEqual([wl.getRow(1).getCell(2).value, wl.getRow(2).getCell(2).value, wl.getRow(2).getCell(8).value], ['帳戶', '範例銀行101', 1250]);
+    assert.deepStrictEqual([wl.getRow(1).getCell(4).value, wl.getRow(2).getCell(4).value.toISOString().slice(0, 10), wl.getRow(2).getCell(4).numFmt], ['基準日', '2026-10-31', 'yyyy/m/d']);
+    assert.ok(/^A1:K1$/.test(String(wl.autoFilter)), 'the 帳戶餘額 header carries Excel filter buttons (sort in Excel): ' + JSON.stringify(wl.autoFilter));
     assert.ok(!(await (async () => { const w2 = new ExcelJS.Workbook(); await w2.xlsx.load(await E.toXlsx([], [])); return w2.getWorksheet(E.BAL_SHEET); })()), 'no 帳戶餘額 sheet without balances');
   });
 
@@ -200,25 +201,31 @@ const st = { bank: 'xbk', closing: '2026-10-31', accounts: [twd, usd, only] };
   });
 
   await t('bankRows: two months of one account count once, the latest month; another account of an older month still counts', () => {
-    const L = (no, month, closing) => ({ bank: '甲銀行', bankId: 'a', no, ccy: 'TWD', closing, status: 'ok', month });
+    const L = (no, month, closing) => ({ bank: '甲銀行', bankId: 'a', no, ccy: 'TWD', closing, status: 'ok', month, asOf: month + '-30' });
     const [a] = D.bankRows([L('123***9', '2026-09', 100), L('1234569', '2026-10', 150), L('555***1', '2026-09', 7)], {});
     assert.deepStrictEqual([a.accounts, a.twd, a.total], [2, 157, 157]);   // 123***9 = 1234569: only October; 555***1 has only September
+    // 基準日 of the bank = the dates of the balances it adds up (the dropped September line of 123***9 is not one of them)
+    assert.deepStrictEqual([a.from, a.to, D.asOfText(a)], ['2026-09-30', '2026-10-30', '2026-09-30～2026-10-30']);
+    const [one] = D.bankRows([L('1234569', '2026-10', 150)], {});
+    assert.deepStrictEqual([one.from, one.to, D.asOfText(one)], ['2026-10-30', '2026-10-30', '2026-10-30']);
+    assert.deepStrictEqual([D.bankTotal([a, one]).from, D.bankTotal([a, one]).to, D.asOfText({})], ['2026-09-30', '2026-10-30', '']);
   });
 
   await t('export 銀行彙整: TSV and sheet, one line per bank, 總計 last, the rate and its source on every line', async () => {
-    const L = (bankId, ccy, closing, status = 'ok') => ({ bank: bankId === 'a' ? '甲銀行' : '乙銀行', bankId, ccy, closing, status });
+    const L = (bankId, ccy, closing, status = 'ok') => ({ bank: bankId === 'a' ? '甲銀行' : '乙銀行', bankId, ccy, closing, status, asOf: bankId === 'a' ? '2026-10-31' : '2026-10-30' });
     const fubon = { name: 'f.pdf', bank: { id: 'fubon', name: '台北富邦' }, st: { closing: '2026-10-31', accounts: [], rates: { USD: 30 } } };
     const rows = D.bankRows([L('a', 'TWD', 1000), L('a', 'USD', 15, 'bad'), L('b', '外幣', 7)], D.rates(['USD', '外幣'], [fubon], {}));
     const sums = { rows, total: D.bankTotal(rows) };
     const tsv = E.bankSumTSV(sums).split('\n').map((l) => l.split('\t'));
     assert.deepStrictEqual(tsv[0], E.SUM_HEAD);
-    assert.deepStrictEqual(tsv[1], ['甲銀行', '2', '1000', 'USD 15', '450', '1450', '1', 'USD 30（台北富邦 2026-10 月底買匯）']);
-    assert.deepStrictEqual(tsv[2], ['乙銀行', '1', '0', '外幣 7', '0', '0', '', '外幣 —（缺匯率）；外幣 缺匯率，沒算進合計']);
-    assert.deepStrictEqual(tsv[3], ['總計', '3', '1000', '', '450', '1450', '1', '外幣 缺匯率，沒算進合計']);
+    assert.deepStrictEqual(tsv[1], ['甲銀行', '2026/10/31', '2', '1000', 'USD 15', '450', '1450', '1', 'USD 30（台北富邦 2026-10 月底買匯）']);
+    assert.deepStrictEqual(tsv[2], ['乙銀行', '2026/10/30', '1', '0', '外幣 7', '0', '0', '', '外幣 —（缺匯率）；外幣 缺匯率，沒算進合計']);
+    assert.deepStrictEqual(tsv[3], ['總計', '2026/10/30～2026/10/31', '3', '1000', '', '450', '1450', '1', '外幣 缺匯率，沒算進合計']);
     const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await E.toXlsx([], [], [], sums));
     const ws = wb.getWorksheet(E.SUM_SHEET);
-    assert.deepStrictEqual([ws.getRow(2).getCell(1).value, ws.getRow(2).getCell(6).value, ws.getRow(4).getCell(1).value, ws.getRow(4).getCell(6).value], ['甲銀行', 1450, '總計', 1450]);
-    assert.strictEqual(String(ws.autoFilter), 'A1:H3', 'the filter leaves 總計 out, so sorting keeps it last');
+    assert.deepStrictEqual([ws.getRow(2).getCell(1).value, ws.getRow(2).getCell(2).value, ws.getRow(2).getCell(7).value, ws.getRow(4).getCell(1).value, ws.getRow(4).getCell(7).value],
+      ['甲銀行', '2026/10/31', 1450, '總計', 1450]);
+    assert.strictEqual(String(ws.autoFilter), 'A1:I3', 'the filter leaves 總計 out, so sorting keeps it last');
     assert.ok(!(await (async () => { const w2 = new ExcelJS.Workbook(); await w2.xlsx.load(await E.toXlsx([], [])); return w2.getWorksheet(E.SUM_SHEET); })()), 'no 銀行彙整 sheet without balances');
   });
 

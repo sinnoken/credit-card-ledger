@@ -88,12 +88,19 @@ const payload = (f, mimeType) => ({ name: path.basename(f), mimeType, buffer: fs
       `deposit-only: each file shows its accounts (${depUi.counts.join('、')}), step 2 is done and step 3 is current`);
     ok(await page.evaluate(() => document.getElementById('s3').dataset.folded === '0') && !(await page.isHidden('#btn-bal')), 'step 3 is open with 複製餘額 once balances exist');
     // 帳戶餘額 header sort: 月底 ascending → descending → statement order; a missing value stays last; aria-sort on the sorted column only
-    const balCol = () => page.$$eval('#bal-body tr', (l) => l.map((tr) => tr.children[6].textContent));
+    const balCol = () => page.$$eval('#bal-body tr', (l) => l.map((tr) => tr.children[7].textContent));
     const toN = (s) => (s === '—' ? null : +s.replace(/,/g, ''));
     await page.evaluate(() => { document.getElementById('bal-box').open = true; });
     const before = await balCol();
+    const asOf = await page.evaluate(() => ({
+      acct: [...document.querySelectorAll('#bal-body tr')].map((tr) => tr.children[3].textContent),
+      bank: [...document.querySelectorAll('#sum-body tr, #sum-foot tr')].map((tr) => tr.children[1].textContent),
+    }));
+    const D8 = '\\d{4}/\\d{2}/\\d{2}';
+    ok(asOf.acct.every((d) => new RegExp(`^${D8}$`).test(d)) && asOf.bank.every((d) => new RegExp(`^${D8}(～${D8})?$`).test(d)),
+      `基準日 on every account (${asOf.acct.length}) and every bank line, a range where the days differ`);
     await page.click('#bal-head [data-bsort="closing"]');
-    const up = (await balCol()).map(toN), upAria = await page.getAttribute('#bal-head th:nth-child(7)', 'aria-sort');
+    const up = (await balCol()).map(toN), upAria = await page.getAttribute('#bal-head th:nth-child(8)', 'aria-sort');
     await page.click('#bal-head [data-bsort="closing"]');
     const down = (await balCol()).map(toN);
     await page.click('#bal-head [data-bsort="closing"]');
@@ -111,7 +118,7 @@ const payload = (f, mimeType) => ({ name: path.basename(f), mimeType, buffer: fs
       const foot = document.querySelectorAll('#sum-foot td');
       return {
         banks: document.querySelectorAll('#sum-body tr').length, distinct: new Set(lines.map((l) => l.bankId)).size,
-        shown: +foot[5].textContent.replace(/,/g, ''), want, unknown: lines.filter((l) => l.ccy !== 'TWD' && !(printed[l.ccy] > 0)).length,
+        shown: +foot[6].textContent.replace(/,/g, ''), want, unknown: lines.filter((l) => l.ccy !== 'TWD' && !(printed[l.ccy] > 0)).length,
         rates: document.getElementById('sum-rates').textContent, btn: document.getElementById('btn-bal').textContent,
         views: [document.getElementById('bal-acct').hidden, document.getElementById('bal-bank').hidden],
         pressed: document.querySelector('#bal-view [data-balview="bank"]').getAttribute('aria-pressed'),
@@ -121,7 +128,7 @@ const payload = (f, mimeType) => ({ name: path.basename(f), mimeType, buffer: fs
       && /^複製彙整（\d+ 家）$/.test(sum.btn) && sum.views.join() === 'true,false' && sum.pressed === 'true',
       `照銀行彙整: ${sum.banks} banks, 總計 matches the month-end balances at the 富邦 rates, rates named as 富邦's`);
     await page.click('#sum-head [data-ssort="total"]');
-    const totals = await page.$$eval('#sum-body tr', (l) => l.map((tr) => +tr.children[5].textContent.replace(/,/g, '')));
+    const totals = await page.$$eval('#sum-body tr', (l) => l.map((tr) => +tr.children[6].textContent.replace(/,/g, '')));
     ok(totals.every((x, i) => !i || x >= totals[i - 1]), '銀行彙整 sorts by 合計 too');
     await page.click('#bal-view [data-balview="acct"]');
   }
