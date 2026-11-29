@@ -157,8 +157,9 @@
       if (ocr) desc = C.fixOcr(desc, s).desc;
       const { type, guess } = C.classify(desc, card, s, prevType);
       prevType = type;
-      const mode = (s && s.dateMode) || "帳單日";
-      const date = mode === "帳單日" ? st.closing || null : mode === "入帳日" ? x.post || x.date || null : x.date || null;
+      const mode = (s && s.dateMode) || "入帳日";
+      // 入帳日 falls back to 消費日, then to 帳單日, so a row is never left without a date when the statement has one
+      const date = mode === "帳單日" ? st.closing || null : mode === "入帳日" ? x.post || x.date || st.closing || null : x.date || null;
       const mi = /分期\s*(\d+\/\d+)/.exec(desc);
       out.push({
         id: (file || bankId) + "#" + i, file: file || "", bank: bankId,

@@ -83,7 +83,7 @@ CTC decode (index 0 blank, 1..6623 dict, 6624 space). (Ported from an earlier wo
 
 ## settings.js / classify.js / export.js
 ```
-CC.settings.DEFAULTS = { version:1, dateMode:'帳單日'|'消費日'|'入帳日',
+CC.settings.DEFAULTS = { version:1, dateMode:'入帳日'|'消費日'|'帳單日',   // default '入帳日': post → date → closing; '消費日': date; '帳單日': closing
   cards: { [bankId]: { name, defaultType } }, cardByLast4: { '1234': '卡名' },
   rules: [{ words:[...], type }], learned: { [normKey]: { desc, type, conflict?:true, src:'manual'|'workbook' } },   // missing src ⇒ 'workbook'
   fixedTypes:[...], floatingTypes:[...], ocrFix:[[a,b]],

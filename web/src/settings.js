@@ -33,7 +33,7 @@
   S.INCOME_TYPES = INCOME_TYPES;
   S.DEFAULTS = Object.freeze({
     version: 1,
-    dateMode: "帳單日",
+    dateMode: "入帳日",
     cards: {
       fubon: { name: "台北富邦信用卡", defaultType: "日用其他" },
       ctbc: { name: "中國信託信用卡", defaultType: "日用其他" },

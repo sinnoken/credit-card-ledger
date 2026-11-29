@@ -47,7 +47,7 @@ const toAB = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
   let s;
   await t('load() without localStorage returns defaults', () => {
     s = S.load();
-    assert.strictEqual(s.dateMode, '帳單日');
+    assert.strictEqual(s.dateMode, '入帳日');
     assert.strictEqual(s.cards.tcb.name, '合庫信用卡');
     assert.strictEqual(s.cards.mega.name, '兆豐信用卡');
     assert.strictEqual(s.cards.ctbc.name, '中國信託信用卡');
@@ -68,16 +68,16 @@ const toAB = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
 
   await t('load()/save() with a throwing localStorage do not throw', () => {
     globalThis.localStorage = { getItem() { throw new Error('x'); }, setItem() { throw new Error('x'); } };
-    assert.strictEqual(S.load().dateMode, '帳單日');
+    assert.strictEqual(S.load().dateMode, '入帳日');
     assert.strictEqual(S.save(s), false);
     const mem = {};
     globalThis.localStorage = { getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v); } };
-    const s2 = S.load(); s2.dateMode = '入帳日'; s2.cardByLast4 = { 1234: '我的副卡' };
+    const s2 = S.load(); s2.dateMode = '消費日'; s2.cardByLast4 = { 1234: '我的副卡' };
     assert.strictEqual(S.save(s2), true);
     const s3 = S.load();
-    assert.strictEqual(s3.dateMode, '入帳日'); assert.strictEqual(s3.cardByLast4['1234'], '我的副卡');
+    assert.strictEqual(s3.dateMode, '消費日'); assert.strictEqual(s3.cardByLast4['1234'], '我的副卡');
     mem['cc-settings-v1'] = '{broken';
-    assert.strictEqual(S.load().dateMode, '帳單日');
+    assert.strictEqual(S.load().dateMode, '入帳日');
     delete globalThis.localStorage;
   });
 
@@ -89,6 +89,7 @@ const toAB = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
       assert.ok(sx && sx.cards && Array.isArray(sx.rules));
     });
   } else if (HAVE_EXP) console.log('  note test/fixtures/personal-settings.json absent: comparing with the neutral defaults');
+  sx.dateMode = '帳單日'; // the Python reference writes the closing date
   if (HAVE_WB) await t('importWorkbook learns from 分類參考.xlsx', async () => {
     wbRes = await S.importWorkbook(toAB(fs.readFileSync(path.join(FIX, '分類參考.xlsx'))));
     assert.strictEqual(wbRes.count, 47); // Python load_history: 47 keys, 0 conflicts
@@ -165,6 +166,7 @@ const toAB = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
   // ---------------- synthetic statements (invented merchants / amounts) ----------------
   // su: neutral defaults + two customised cards + an invented learned history with one conflict.
   const su = S.defaults();
+  su.dateMode = '帳單日'; // the expected dates below are the closing dates
   su.cards.mega.defaultType = '外食'; su.cards.tcb.defaultType = '加油';
   S.applyWorkbook(su, { learned: {
     [CC.util.norm('好好付＿星光商城')]: { desc: '好好付＿星光商城', type: '日用其他' },
@@ -229,6 +231,12 @@ const toAB = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
       const [o] = C.process(st, 'fubon', s3, 'f.pdf');
       assert.strictEqual(o.date, d); assert.strictEqual(o.inst, '2/6'); assert.strictEqual(o.card, '我的副卡');
     }
+    // 入帳日 (also when dateMode is missing) falls back to 消費日, then to 帳單日
+    const dates = (rows, m) => { s3.dateMode = m; return C.process({ ...st, rows }, 'fubon', s3, 'f.pdf').map((o) => o.date); };
+    const bare = [{ ...st.rows[0], post: null }, { ...st.rows[0], post: null, date: null }];
+    assert.deepStrictEqual(dates(bare, '入帳日'), ['2026-09-01', '2026-10-18']);
+    assert.deepStrictEqual(dates(bare, undefined), ['2026-09-01', '2026-10-18']);
+    assert.deepStrictEqual(dates([st.rows[0]], undefined), ['2026-09-03']);
     assert.deepStrictEqual(C.fixOcr('完全不同的東西', su), { desc: '完全不同的東西', matched: false });
     assert.deepStrictEqual(C.fixOcr('好好付二星光商城', su), { desc: '好好付＿星光商城', matched: true });
     assert.deepStrictEqual(C.fixOcr('x', { learned: {} }), { desc: 'x', matched: false });
