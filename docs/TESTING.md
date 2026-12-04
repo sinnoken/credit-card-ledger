@@ -8,7 +8,7 @@ node test/banks_edge.test.cjs   # 合作金庫補 0、缺結帳日、繳款截�
 node test/logic.test.cjs        # 分類、核對、設定匯入匯出、xlsx／TSV
 node test/payslip.test.cjs      # 薪資單 .eml／貼上內文 → 收入、固定與轉帳
 node test/deposit.test.cjs      # 銀行存款對帳單：逐戶核對、轉成轉帳列、帳戶餘額彙整（合成資料）
-node test/dep_<銀行>.test.cjs   # 各家存款解析器（bot ctbc first fubon ktb mega tcb tsb，合成版面）
+node test/dep_<銀行>.test.cjs   # 各家存款解析器（bot ctbc first fubon ktb mega nextbank tcb tsb，合成版面）
 node test/ocr.test.cjs          # 瀏覽器 OCR（Playwright + Chromium）
 bash scripts/py.sh build.py && node test/e2e.test.cjs   # 整頁流程（Playwright）
 node test/pages.test.cjs        # dist/site 以一般網站方式執行（無 claude.ai 功能、瀏覽器下載）

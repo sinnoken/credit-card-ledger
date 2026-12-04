@@ -6,7 +6,7 @@ const assert = require('assert'), fs = require('fs'), path = require('path');
 const { FIX, skipUnless } = require('./private.cjs');
 skipUnless(['dep', 'expected_dep.json'].filter((n) => !(n === 'expected_dep.json' && process.argv.includes('--update'))), 'dep_golden.test');
 const w = console.warn; console.warn = () => {};
-const CC = require('./node_env.cjs')(['core.js', 'deposit.js', 'dep_bot.js', 'dep_ctbc.js', 'dep_first.js', 'dep_fubon.js', 'dep_ktb.js', 'dep_mega.js', 'dep_tcb.js', 'dep_tsb.js']);
+const CC = require('./node_env.cjs')(['core.js', 'deposit.js', 'dep_bot.js', 'dep_ctbc.js', 'dep_first.js', 'dep_fubon.js', 'dep_ktb.js', 'dep_mega.js', 'dep_tcb.js', 'dep_tsb.js', 'dep_nextbank.js']);
 console.warn = w;
 
 const DIR = path.join(FIX, 'dep'), OUT = path.join(FIX, 'expected_dep.json');

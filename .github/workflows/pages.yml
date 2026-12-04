@@ -61,6 +61,7 @@ jobs:
           node test/dep_mega.test.cjs
           node test/dep_tcb.test.cjs
           node test/dep_tsb.test.cjs
+          node test/dep_nextbank.test.cjs
 
       - uses: actions/configure-pages@v5
 
