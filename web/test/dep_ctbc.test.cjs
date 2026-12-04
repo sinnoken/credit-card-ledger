@@ -48,6 +48,17 @@ const good = read(p1, p2);
     assert.ok(!r.ok && /第 2 筆/.test(r.accounts[0].issue), JSON.stringify(r));
   });
 
+  await t('交易列中間有備註（轉帳對方的銀行代碼與帳號，文字層只剩數字）：照樣讀成一筆，不警告', () => {
+    const memo = (date, col, amt, bal, y) => [left(date, 107, y), left('012 98765**4321*', 203, y), it(amt, col, y), it(bal, BAL, y)];
+    const st = D.byId('ctbc').parse(read(p1, memo('2026/10/20', OUT, '250', '1,250', 80).concat(p2.slice(3))));
+    assert.ok(!st.warn, st.warn);
+    assert.deepStrictEqual(st.accounts[0].rows.map((r) => [r.date, r.amount, r.balance]), [['2026-10-05', 500, 1500], ['2026-10-20', -250, 1250]]);
+    assert.ok(D.reconcile(st).ok);
+    // 備註是純數字也一樣：金額取餘額前面那一段
+    const num = D.byId('ctbc').parse(read(p1, [left('2026/10/20', 107, 80), left('98765', 203, 80), it('250', OUT, 80), it('1,250', BAL, 80)]));
+    assert.deepStrictEqual(num.accounts[0].rows[1], { date: '2026-10-20', desc: '', amount: -250, balance: 1250 });
+  });
+
   await t('方向放錯欄：存入當支出，核對會抓到', () => {
     const bad = D.byId('ctbc').parse(read(p1, row('2026/10/20', IN, '250', '1,250', 80)));
     assert.ok(!D.reconcile(bad).ok);
@@ -74,8 +85,8 @@ const good = read(p1, p2);
     assert.ok(!D.reconcile(st).ok);
   });
 
-  await t('像交易但讀不出來的列（多一段文字）：不靜默略過，warn 寫明且核對失敗', () => {
-    const odd = row('2026/10/20', OUT, '250', '1,250', 80).concat([left('備註', 200, 80)]);
+  await t('像交易但讀不出來的列（有備註與餘額、沒有金額）：不靜默略過，warn 寫明且核對失敗', () => {
+    const odd = [left('2026/10/20', 107, 80), left('備註', 200, 80), it('1,250', BAL, 80)];
     const st = D.byId('ctbc').parse(read(p1, odd));
     assert.ok(/1 列像交易但讀不出來/.test(st.warn) && !/外幣/.test(st.warn), st.warn);
     assert.ok(!D.reconcile(st).ok);

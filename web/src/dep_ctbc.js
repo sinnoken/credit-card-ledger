@@ -1,6 +1,6 @@
 /* dep_ctbc.js — 中國信託 存款（綜合）對帳單 → CC.deposit Statement.
  * 版面：標題、表頭、摘要欄的中文全是點陣圖（文字層沒有），文字層只剩數字、日期、帳號、符號。
- * 所以只靠座標與算術：帳號列（帳號＋上期餘額）→ 交易列（日期、支出或存入、餘額）。
+ * 所以只靠座標與算術：帳號列（帳號＋上期餘額）→ 交易列（日期、[備註]、支出或存入、餘額）。
  * 支出／存入由金額的右緣落在哪一欄決定；摘要（desc）是圖片，留空（明細只用來核對餘額，不匯出）；
  * 幣別與帳戶種類印在圖裡，讀不到；改由版面判斷：台幣金額都印成整數（不帶小數點），帳戶內任何一個印出來的金額含小數點就是外幣帳戶，
  * 幣別標成「外幣」並警告（幣別是哪一種要對照原對帳單）；全是整數就是台幣，不警告。
@@ -38,13 +38,15 @@
           if (isAmt(bal.t) && bal.x1 > BAL_X1) { cur = { no: t[0], kind: "存款", ccy: "TWD", opening: U.toNum(bal.t), closing: null, rows: [] }; accounts.push(cur); dec(t[0], bal.t); }
           continue;
         }
-        if (isDate(t[0]) && L.segs.length > 1) {                                                 // 交易列：日期、金額、餘額（單獨一個日期，如結單日，不是交易）
-          if (!(cur && L.segs.length === 3 && isAmt(t[1]) && isAmt(t[2]) && L.segs[2].x1 > BAL_X1)) { unparsed.push(t[0]); continue; }
+        if (isDate(t[0]) && L.segs.length > 1) {                                                 // 交易列：日期、[備註…]、金額、餘額（單獨一個日期，如結單日，不是交易）
+          // 備註（例如轉帳對方的銀行代碼與帳號）夾在日期與金額之間，可能是純數字：金額與餘額取最後兩段
+          const n = L.segs.length, amt = L.segs[n - 2], bal = L.segs[n - 1];
+          if (!(cur && n >= 3 && isAmt(amt.t) && isAmt(bal.t) && bal.x1 > BAL_X1 && amt.x1 <= BAL_X1)) { unparsed.push(t[0]); continue; }
           const date = toIso(t[0]);
           if (!date) throw new Error("中信存款日期不合法：" + t[0]);
-          const a = U.toNum(t[1]), out = L.segs[1].x1 < SPLIT_X1;
-          dec(cur.no, t[1]); dec(cur.no, t[2]);
-          cur.rows.push({ date, desc: "", amount: out ? -a : a, balance: U.toNum(t[2]) });
+          const a = U.toNum(amt.t), out = amt.x1 < SPLIT_X1;
+          dec(cur.no, amt.t); dec(cur.no, bal.t);
+          cur.rows.push({ date, desc: "", amount: out ? -a : a, balance: U.toNum(bal.t) });
           lastDate = date;
         }
       }
