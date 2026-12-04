@@ -655,7 +655,7 @@
   const depFiles = () => S.files.filter((f) => f.kind === "deposit" && f.st && (f.status === "ok" || f.status === "bad"));
   /** 帳戶餘額 lines, one per account. */
   const balanceLines = () => CC.deposit.balanceRows(depFiles(), S.settings);
-  /** 銀行彙整: one line per bank (foreign currencies in TWD at the 富邦 / settings / default rate) and the 總計. */
+  /** 銀行彙整: one line per bank (foreign currencies in TWD at the 富邦 / 將來銀行 / settings / default rate) and the 總計. */
   function bankSums() {
     const lines = balanceLines(), rows = CC.deposit.bankRows(lines, CC.deposit.rates(lines.map((l) => l.ccy), depFiles(), S.settings));
     return { rows, total: CC.deposit.bankTotal(rows) };

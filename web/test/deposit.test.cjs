@@ -192,6 +192,18 @@ const st = { bank: 'xbk', closing: '2026-10-31', accounts: [twd, usd, only] };
       assert.ok(D.DEFAULT_RATES[c] > 0, 'a default for every currency of the 富邦 table: ' + c);
   });
 
+  await t('rates: 將來銀行 comes after 富邦 and before the settings', () => {
+    const st = (id, name, closing, rates) => ({ name: id + '.pdf', bank: { id, name }, st: { closing, accounts: [], rates } });
+    const files = [st('nextbank', '將來銀行', '2026-11-30', { USD: 22, EUR: 36, JPY: 0.2 }), st('fubon', '台北富邦', '2026-10-31', { USD: 21 })];
+    const r = D.rates(['USD', 'EUR', 'JPY', 'GBP'], files, { rates: { JPY: 0.5, GBP: 40 } });
+    assert.deepStrictEqual([r.USD.rate, r.USD.src], [21, 'fubon']);                          // 富邦 first, even an older month
+    assert.deepStrictEqual([r.EUR.rate, r.EUR.src, r.EUR.month], [36, 'nextbank', '2026-11']);
+    assert.deepStrictEqual([r.JPY.rate, r.JPY.src], [0.2, 'nextbank']);                       // before the settings
+    assert.deepStrictEqual([r.GBP.rate, r.GBP.src], [40, 'settings']);
+    assert.strictEqual(D.rateSrc(r.EUR), '將來銀行 2026-11 月底關帳匯率');
+    assert.strictEqual(D.rateSrc(D.rates(['USD'], files.slice(1), {}).USD), '台北富邦 2026-10 月底買匯');
+  });
+
   await t('bankRows: per bank, TWD plus each foreign currency at its rate; a currency without a rate is missing, never added', () => {
     const L = (bankId, ccy, closing, status = 'ok') => ({ bank: bankId === 'a' ? '甲銀行' : '乙銀行', bankId, ccy, closing, status });
     const lines = [L('a', 'TWD', 1000), L('a', 'USD', 10.5), L('a', 'USD', 4.5, 'bad'), L('a', 'TWD', 500.5), L('b', 'ZAR', 100), L('b', '外幣', 7), L('b', 'TWD', null, 'balance')];

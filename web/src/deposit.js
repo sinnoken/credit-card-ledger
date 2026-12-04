@@ -110,20 +110,22 @@
   };
 
   /* ------------------------------ exchange rates ------------------------------ */
-  /** Rough TWD per unit, the last resort when no 富邦 statement and no setting gives one (shown as 預設（約略）). */
+  /** Rough TWD per unit, the last resort when no statement and no setting gives one (shown as 預設（約略）). */
   D.DEFAULT_RATES = Object.freeze({ USD: 31, EUR: 35, JPY: 0.21, GBP: 41, AUD: 20, CAD: 22, CHF: 38, HKD: 4, SGD: 24, NZD: 18, SEK: 3.2, THB: 0.9, ZAR: 1.7, CNY: 4.3 });
   /**
-   * Rate of each currency: the latest 富邦 statement that prints it (month-end buying rate), else settings.rates, else the default.
-   * → { CCY: { rate, src: 'fubon'|'settings'|'default', month? } }; TWD, the unnamed '外幣' and unknown codes get none.
+   * Rate of each currency: the latest statement that prints it, 富邦 (month-end buying rate) before 將來銀行 (month-end closing
+   * rate), else settings.rates, else the default.
+   * → { CCY: { rate, src: 'fubon'|'nextbank'|'settings'|'default', month? } }; TWD, the unnamed '外幣' and unknown codes get none.
    */
+  D.RATE_BANKS = ["fubon", "nextbank"];
   D.rates = (ccys, files, s) => {
-    const printed = (files || []).filter((f) => f.st && f.st.rates && f.bank && f.bank.id === "fubon")
-      .sort((a, b) => String(b.st.closing || "").localeCompare(String(a.st.closing || "")));
+    const printed = (files || []).filter((f) => f.st && f.st.rates && f.bank && D.RATE_BANKS.includes(f.bank.id))
+      .sort((a, b) => D.RATE_BANKS.indexOf(a.bank.id) - D.RATE_BANKS.indexOf(b.bank.id) || String(b.st.closing || "").localeCompare(String(a.st.closing || "")));
     const own = (s && s.rates) || {}, out = {};
     for (const c of new Set(ccys || [])) {
       if (c === D.TWD) continue;
       const f = printed.find((x) => num(x.st.rates[c]) && x.st.rates[c] > 0);
-      if (f) out[c] = { rate: f.st.rates[c], src: "fubon", month: String(f.st.closing || "").slice(0, 7) };
+      if (f) out[c] = { rate: f.st.rates[c], src: f.bank.id, month: String(f.st.closing || "").slice(0, 7) };
       else if (num(own[c]) && own[c] > 0) out[c] = { rate: own[c], src: "settings" };
       else if (Object.prototype.hasOwnProperty.call(D.DEFAULT_RATES, c)) out[c] = { rate: D.DEFAULT_RATES[c], src: "default" };
     }
@@ -167,7 +169,7 @@
     return out;
   };
   /** Where a rate came from, as shown next to it. */
-  D.rateSrc = (x) => (x.src === "fubon" ? `台北富邦 ${x.month} 月底買匯` : x.src === "settings" ? "設定" : x.src === "default" ? "預設，約略" : "缺匯率");
+  D.rateSrc = (x) => (x.src === "fubon" ? `台北富邦 ${x.month} 月底買匯` : x.src === "nextbank" ? `將來銀行 ${x.month} 月底關帳匯率` : x.src === "settings" ? "設定" : x.src === "default" ? "預設，約略" : "缺匯率");
   /** 'USD 31.5（設定）' for each foreign currency of a bank line (a missing rate says so). */
   D.rateText = (fx) => (fx || []).map((x) => `${x.ccy} ${x.rate == null ? "—" : x.rate}（${D.rateSrc(x)}）`).join("、");
   /** The 總計 line over D.bankRows. */

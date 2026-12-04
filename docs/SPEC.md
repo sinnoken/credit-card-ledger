@@ -147,7 +147,7 @@ and applies a 轉入銀行 only to payslip deductions (card rows never go to 轉
 ## deposit.js
 Bank deposit statements (存款／綜合對帳單): one file, several accounts. An account is a bank plus the account number as printed (often masked).
 ```
-Statement = { bank:id, closing:iso, accounts:[Account], warn?:string, rates?:{ USD:number, … } }   // rates: TWD per unit as the bank prints them (富邦 參考匯率)
+Statement = { bank:id, closing:iso, accounts:[Account], warn?:string, rates?:{ USD:number, … } }   // rates: TWD per unit as the bank prints them (富邦 參考匯率, 將來銀行 參考折新臺幣匯率)
 Account   = { no, kind, ccy:'TWD'|'USD'|…|'外幣', opening:number|null, closing:number|null,
               rows:[{ date:iso, desc, amount:+in/−out, balance:number|null, rate?, note? }] }   // currency as printed, never converted;
               // '外幣' = a foreign account whose currency the layout does not give (中信: the currency is a picture).
@@ -161,7 +161,7 @@ CC.deposit.accountKey(bankId, no, ccy) → '<bankId>:<no as printed>' (+'|<ccy>'
 CC.deposit.sameNo(a, b)                    // each '*'/'X' is one digit: 400100***277 ≈ 400100522277 when every visible character agrees
 CC.deposit.accountName(bankId, bankName, account, settings) → 帳戶名稱   // settings.accounts[key] (a name for the masked number also finds the full one) or '<銀行><尾碼>' (+'(USD)' unless TWD)
 CC.deposit.DEFAULT_RATES = { USD, EUR, JPY, GBP, AUD, CAD, CHF, HKD, SGD, NZD, SEK, THB, ZAR, CNY }   // rough TWD per unit, last resort, shown as 預設（約略）
-CC.deposit.rates(ccys, files, settings) → { CCY: { rate, src:'fubon'|'settings'|'default', month? } }   // latest 富邦 statement printing it, else settings.rates, else default; none for TWD/外幣/unknown
+CC.deposit.rates(ccys, files, settings) → { CCY: { rate, src:'fubon'|'nextbank'|'settings'|'default', month? } }   // D.RATE_BANKS order (富邦, then 將來銀行), the latest statement of that bank printing it; else settings.rates, else default; none for TWD/外幣/unknown
 CC.deposit.balanceRows(files, settings) → [{bank, bankId, account, no, kind, ccy, opening, inAmt, outAmt, closing, count, status:'ok'|'bad'|'balance', issue, file, asOf:iso, month:'YYYY-MM'}]   // asOf (截止日) = the statement's closing date
 // the same account in two statements (bank, currency, sameNo) is one line: the one with transactions wins; two different closing balances make it 'bad'
 CC.deposit.bankRows(lines, rates) → [{bank, bankId, accounts, bad, twd, fx:[{ccy, amount, rate, src, month?, twd}], fxTwd, total, missing:[ccy], from:iso, to:iso}]   // from / to: earliest and latest asOf of the lines added up

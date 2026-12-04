@@ -82,6 +82,7 @@ t('parse: 帳單期間 end is the closing date; TWD transactions, foreign balanc
     { date: '2026-11-20', desc: '轉出', amount: -1000, balance: 12345 }]);
   assert.deepStrictEqual(st.accounts[5].term, { start: '2026-01-15', end: '2027-01-15', rate: 1.7 });
   assert.strictEqual(st.warn, undefined);
+  assert.deepStrictEqual(st.rates, { USD: 32, EUR: 36, JPY: 0.2 });   // 總覽's 參考折新臺幣匯率, TWD left out
 });
 
 t('reconcile: the TWD account adds up; balance-only accounts pass unchecked', () => {

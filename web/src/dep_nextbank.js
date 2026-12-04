@@ -25,7 +25,7 @@
     const closing = per && U.iso(+per[4], +per[5], +per[6]);
     if (!closing) throw new Error("找不到帳單期間（可能改版）");
 
-    const accts = [], byKey = new Map(), overview = [], warn = [];
+    const accts = [], byKey = new Map(), overview = [], warn = [], rates = {};
     const key = (no, ccy) => no + "|" + ccy;
     const get = (no, ccy) => {
       let a = byKey.get(key(no, ccy));
@@ -49,6 +49,7 @@
         const i = c.findIndex((s) => /^[A-Z]{3}$/.test(s));
         if (i < 0 || i > 1 || (i === 1 && !ACCT_RE.test(c[0])) || c.length - i !== 4 || !c.slice(i + 1).every((s) => AMT_RE.test(s))) continue;
         overview.push({ ccy: c[i], amount: money(c[i + 1]) });
+        if (c[i] !== D.TWD) rates[c[i]] = money(c[i + 2]); // 參考折新臺幣匯率: the month-end closing rate, for 銀行彙整
         twdSum += money(c[i + 3]);
       } else if (sec === "tx") {
         const head = /^帳號[:：](\d[\d*]+\d)/.exec(c[0] || "");
@@ -118,6 +119,7 @@
     const total = /臺外幣存款NT\$([\d,]+)/.exec(flat);
     if (total && Math.abs(money(total[1]) - round2(twdSum)) >= 1) warn.push(`臺外幣存款 ${money(total[1])} 與各帳戶加總 ${round2(twdSum)} 不同`);
     const st = { bank: "nextbank", closing, accounts: accts };
+    if (Object.keys(rates).length) st.rates = rates;
     if (warn.length) st.warn = "需核對：" + warn.join("；");
     return st;
   }
