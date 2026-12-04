@@ -1,5 +1,5 @@
 /* dep_nextbank.js — 將來銀行 綜合對帳單: 臺外幣帳戶總覽 (every currency of every account), 新臺幣／外幣帳戶明細
- * (上期餘額 + rows; income and expense in their own columns, expense printed negative), 活存口袋 and 定存口袋 (balances).
+ * (上期餘額 + rows; income and expense in their own columns, expense printed negative), 活存口袋 and 定存口袋 (balances, named as printed: a.name).
  * Accounts come from the 明細 headers (帳號 ｜ 幣別 ｜ 餘額 on one line). In the 總覽 an account's number sits on the middle
  * row of its currencies, so which row belongs to which account cannot be read there: it only checks the 明細 (every
  * currency and amount once) and, with the pockets, the 臺外幣存款 total on the cover.
@@ -40,8 +40,8 @@
       const t = nows(L.text), c = L.segs.map((s) => nows(s.t));
       if (/^臺外幣帳戶總覽/.test(t)) { sec = "overview"; continue; }
       if (/^(新臺幣|外幣)帳戶明細/.test(t)) { sec = "tx"; cur = null; continue; }
-      if (/^活存口袋明細/.test(t)) { sec = "pocket"; cur = null; continue; }
-      if (/^定存口袋明細/.test(t)) { sec = "deposit"; cur = null; continue; }
+      if (/^活存口袋明細/.test(t)) { sec = "pocket"; cur = null; pocket = ""; continue; }
+      if (/^定存口袋明細/.test(t)) { sec = "deposit"; cur = null; pocket = ""; continue; }
       if (/^(N點|注意事項)/.test(t)) { sec = ""; continue; }
 
       if (sec === "overview") {
@@ -83,7 +83,7 @@
         const no = /^序號[:：](\d+)/.exec(c[0] || "");
         if (no) {
           const bal = after(t, "餘額");
-          if (bal != null) { accts.push({ no: no[1], kind: pocket || "活存口袋", ccy: D.TWD, opening: null, closing: bal, rows: [] }); twdSum += bal; }
+          if (bal != null) { accts.push({ no: no[1], kind: "活存口袋", ...(pocket ? { name: pocket } : {}), ccy: D.TWD, opening: null, closing: bal, rows: [] }); pocket = ""; twdSum += bal; }
           continue;
         }
         if (L.segs.length === 1 && /口袋$/.test(t)) pocket = t;
@@ -91,7 +91,7 @@
         const no = /^定存單號[:：](\d[\d*]+\d)/.exec(c[0] || "");
         if (no) {
           const ccy = (/幣別[:：]([A-Z]{3})/.exec(t) || [])[1] || D.TWD;
-          depo = { no: no[1], kind: pocket || "定存口袋", ccy, opening: null, closing: null, rows: [] };
+          depo = { no: no[1], kind: "定存口袋", ...(pocket ? { name: pocket } : {}), ccy, opening: null, closing: null, rows: [] }; pocket = "";
           accts.push(depo);
           continue;
         }

@@ -32,6 +32,11 @@ const st = { bank: 'xbk', closing: '2026-10-31', accounts: [twd, usd, only] };
     assert.strictEqual(D.accountName('xbk', '範例銀行', twd, {}), '範例銀行101');
     assert.strictEqual(D.accountName('xbk', '範例銀行', usd, {}), '範例銀行321(USD)');
     assert.strictEqual(D.accountName('xbk', '範例銀行', twd, { accounts: { 'xbk:123456***101': '薪轉戶' } }), '薪轉戶');
+    // a name printed on the statement (a 將來銀行 pocket) replaces the tail; the user's own name still wins
+    const pocket = { no: '00011', name: '我的旅行口袋', ccy: 'TWD' };
+    assert.strictEqual(D.accountName('xbk', '範例銀行', pocket, {}), '範例銀行我的旅行口袋');
+    assert.strictEqual(D.accountName('xbk', '範例銀行', { ...pocket, ccy: 'USD' }, {}), '範例銀行我的旅行口袋(USD)');
+    assert.strictEqual(D.accountName('xbk', '範例銀行', pocket, { accounts: { 'xbk:00011': '旅費' } }), '旅費');
   });
 
   await t('reconcileAccount: opening + rows = closing with every running balance; a balance-only account is not checked', () => {

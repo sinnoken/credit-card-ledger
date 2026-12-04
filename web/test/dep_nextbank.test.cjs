@@ -72,8 +72,10 @@ t('parse: 帳單期間 end is the closing date; TWD transactions, foreign balanc
     ['123456****0002', '外幣活期存款', 'USD', null, 10.5, 0],
     ['123456****0002', '外幣活期存款', 'EUR', null, 2.25, 0],
     ['123456****0002', '外幣活期存款', 'JPY', null, 100, 0],
-    ['00011', '我的旅行口袋', 'TWD', null, 5000, 0],
-    ['123456****0003', '我的存錢口袋', 'TWD', null, 1216805, 0]]);
+    ['00011', '活存口袋', 'TWD', null, 5000, 0],
+    ['123456****0003', '定存口袋', 'TWD', null, 1216805, 0]]);
+  assert.deepStrictEqual(st.accounts.map((a) => D.accountName('nextbank', '將來銀行', a, {})),
+    ['將來銀行0001', '將來銀行0002(USD)', '將來銀行0002(EUR)', '將來銀行0002(JPY)', '將來銀行我的旅行口袋', '將來銀行我的存錢口袋']);
   assert.deepStrictEqual(st.accounts[0].rows, [
     { date: '2026-11-05', desc: '利息存入', amount: 45, balance: 9045 },
     { date: '2026-11-10', desc: '轉入', amount: 4300, balance: 13345 },
@@ -107,6 +109,11 @@ t('an account in 總覽 with no 明細 of the same currency and amount (or the o
   const noJpy = P().parse(read([page(1, COVER), page(2, OVERVIEW.concat(TWD_TX)), page(3, FX_TX.slice(0, -2).concat(POCKETS))]));
   assert.match(noJpy.warn, /JPY/);
   assert.ok(!noJpy.accounts.some((a) => a.ccy === 'JPY'));
+});
+
+t('a 定存 without a name line of its own does not take the name of the 活存 pocket before it', () => {
+  const st = P().parse(read([page(1, COVER), page(2, OVERVIEW.concat(TWD_TX)), page(3, FX_TX.concat(POCKETS.filter(([y]) => y !== 380)))]));
+  assert.deepStrictEqual(st.accounts.slice(-2).map((a) => a.name), ['我的旅行口袋', undefined]);
 });
 
 t('rows take the year of the period: a December statement keeps December 2026', () => {

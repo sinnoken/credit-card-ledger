@@ -59,7 +59,8 @@
     if (!m) return "";
     return /\*/.test(s) ? m[1] : m[1].slice(-4);
   };
-  /** Name used as 帳戶名稱: the user's own (settings.accounts[key]) or '<銀行><尾碼>' plus the currency unless TWD. */
+  /** Name used as 帳戶名稱: the user's own (settings.accounts[key]), else '<銀行><名稱>' when the statement prints the account's
+   *  name (acct.name, e.g. a 將來銀行 pocket), else '<銀行><尾碼>'; plus the currency unless TWD. */
   D.accountName = (bankId, bankName, acct, s) => {
     const names = (s && s.accounts) || {}, key = D.accountKey(bankId, acct.no, acct.ccy);
     let own = names[key];
@@ -71,7 +72,7 @@
       if (hit) own = names[hit];
     }
     if (own) return own;
-    return bankName + D.tail(acct.no) + (acct.ccy && acct.ccy !== D.TWD ? "(" + acct.ccy + ")" : "");
+    return bankName + (acct.name || D.tail(acct.no)) + (acct.ccy && acct.ccy !== D.TWD ? "(" + acct.ccy + ")" : "");
   };
 
   /* ------------------------------ reconcile ------------------------------ */

@@ -151,6 +151,7 @@ Statement = { bank:id, closing:iso, accounts:[Account], warn?:string, rates?:{ U
 Account   = { no, kind, ccy:'TWD'|'USD'|…|'外幣', opening:number|null, closing:number|null,
               rows:[{ date:iso, desc, amount:+in/−out, balance:number|null, rate?, note? }] }   // currency as printed, never converted;
               // '外幣' = a foreign account whose currency the layout does not give (中信: the currency is a picture).
+              // name? = the account's name as printed (將來銀行 pockets); accountName uses it in place of the number's tail.
               // rows only check the balances: a deposit statement has no output rows (its money is already in the payslips and card bills)
 CC.deposit.register({ id, name, keys:[text only this bank's deposit statements carry], parse(read) → Statement })
 CC.deposit.detect(read) → parser | null      // most keys wins; a tie or no key is null (never a guess); runs before CC.banks.detect
