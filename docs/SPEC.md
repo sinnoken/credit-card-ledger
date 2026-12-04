@@ -149,7 +149,8 @@ Bank deposit statements (存款／綜合對帳單): one file, several accounts. 
 ```
 Statement = { bank:id, closing:iso, accounts:[Account], warn?:string, rates?:{ USD:number, … } }   // rates: TWD per unit as the bank prints them (富邦 參考匯率, 將來銀行 參考折新臺幣匯率)
 Account   = { no, kind, ccy:'TWD'|'USD'|…|'外幣', opening:number|null, closing:number|null,
-              rows:[{ date:iso, desc, amount:+in/−out, balance:number|null, rate?, note? }] }   // currency as printed, never converted;
+              term?:{ start:iso, end:iso, rate:number|null },   // a 定存's period and interest rate, when printed
+              name?, rows:[{ date:iso, desc, amount:+in/−out, balance:number|null, rate?, note? }] }   // currency as printed, never converted;
               // '外幣' = a foreign account whose currency the layout does not give (中信: the currency is a picture).
               // name? = the account's name as printed (將來銀行 pockets); accountName uses it in place of the number's tail.
               // rows only check the balances: a deposit statement has no output rows (its money is already in the payslips and card bills)

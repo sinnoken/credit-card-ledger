@@ -17,10 +17,27 @@ const snapshot = (p, st) => ({
   accounts: st.accounts.map((a) => ({ ...pick(a, ['no', 'kind', 'name', 'ccy', 'opening', 'closing', 'term']), rows: (a.rows || []).map((r) => pick(r, ['date', 'desc', 'amount', 'balance', 'rate', 'note'])) })),
 });
 
+// 欄位必須是 docs/SPEC.md 的 Statement／Account 列出的：多出規格沒寫的欄位，快照比對看不到（pick 只挑列出的），在這裡擋下
+const SHAPE = {
+  st: ['bank', 'closing', 'accounts', 'warn', 'rates'],
+  acct: ['no', 'kind', 'name', 'ccy', 'opening', 'closing', 'rows', 'term'],
+  term: ['start', 'end', 'rate'],
+  row: ['date', 'desc', 'amount', 'balance', 'rate', 'note'],
+};
+const extra = (st) => {
+  const out = new Set(), bad = (o, keys, where) => Object.keys(o).filter((k) => !keys.includes(k)).forEach((k) => out.add(`${where}.${k}`));
+  bad(st, SHAPE.st, 'Statement');
+  for (const a of st.accounts || []) {
+    bad(a, SHAPE.acct, 'Account'); if (a.term) bad(a.term, SHAPE.term, 'Account.term');
+    for (const r of a.rows || []) bad(r, SHAPE.row, 'row');
+  }
+  return [...out];
+};
+
 (async () => {
   console.log('dep_golden.test');
   const files = fs.readdirSync(DIR).filter((f) => /\.pdf$/i.test(f)).sort();
-  const got = {};
+  const got = {}, shapeBad = [];
   for (const f of files) {
     const b = fs.readFileSync(path.join(DIR, f));
     const { doc } = await CC.pdf.open(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), []);
@@ -28,6 +45,8 @@ const snapshot = (p, st) => ({
     const p = CC.deposit.detect(read);
     if (!p) { got[f] = null; continue; }
     const st = p.parse(read);
+    const x = extra(st);
+    if (x.length) shapeBad.push(`  FAIL ${f}：規格沒列的欄位 ${x.join('、')}（寫進 docs/SPEC.md 與這裡的 SHAPE，或從解析器拿掉）`);
     got[f] = snapshot(p, st);
     got[f].ok = CC.deposit.reconcile(st).ok;
   }
@@ -39,7 +58,8 @@ const snapshot = (p, st) => ({
     return;
   }
   const want = JSON.parse(fs.readFileSync(OUT, 'utf8'));
-  let pass = 0, fail = 0;
+  let pass = 0, fail = shapeBad.length;
+  shapeBad.forEach((m) => console.log(m));
   assert.deepStrictEqual(files, Object.keys(want).sort(), 'test/fixtures/dep 的檔案和 expected_dep.json 不同：換了檔案就要 --update');
   for (const f of files) {
     try { assert.deepStrictEqual(got[f], want[f]); pass++; console.log(`  ok   ${f}（${want[f].bank}，${want[f].accounts.length} 個帳戶）`); }
