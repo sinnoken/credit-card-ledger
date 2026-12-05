@@ -262,7 +262,8 @@
       }
     } catch (e) {
       for (const i of idx) if (!f.ocrInfo[i]) rows[i].desc = MANUAL;
-      f.ocrNote = "文字辨識失敗（" + errMsg(e) + "），摘要請手動填寫；金額不受影響。";
+      // a deposit row is not in the review table, so there is nowhere to type its 摘要
+      f.ocrNote = "文字辨識失敗（" + errMsg(e) + "），" + (f.kind === "deposit" ? "摘要請看原對帳單" : "摘要請手動填寫") + "；金額不受影響。";
     }
     f.ocrDone = true;
     S.ocrMsg = "";
