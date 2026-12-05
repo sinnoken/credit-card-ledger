@@ -123,6 +123,9 @@ t('a wrapped 備註 left over when the section ends goes to the last row, not to
   const st = P().parse(read([page(1, COVER), page(2, OVERVIEW.concat(tail)), page(3, FX_TX.concat(POCKETS))]));
   assert.strictEqual(st.accounts[0].rows[2].note, '轉出至(乙銀行 000-');
   assert.ok(st.accounts.slice(1).every((a) => a.rows.every((r) => !r.note)));
+  // the same when the transactions are the last thing in the file
+  const end = P().parse(read([page(1, COVER), page(2, OVERVIEW.concat(tail))]));
+  assert.strictEqual(end.accounts[0].rows[2].note, '轉出至(乙銀行 000-');
 });
 
 t('rows take the year of the period: a December statement keeps December 2026', () => {

@@ -124,6 +124,7 @@
         if (L.segs.length === 1 && /口袋$/.test(t)) pocket = t;
       }
     }
+    flush(); // the transactions may be the last thing in the file
     if (!accts.length) throw new Error("找不到存款帳戶（可能改版）");
     // every 總覽 row is one 明細 account of the same currency and amount
     const left = overview.slice();
