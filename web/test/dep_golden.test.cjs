@@ -22,7 +22,7 @@ const SHAPE = {
   st: ['bank', 'closing', 'accounts', 'warn', 'rates'],
   acct: ['no', 'kind', 'name', 'ccy', 'opening', 'closing', 'rows', 'term'],
   term: ['start', 'end', 'rate'],
-  row: ['date', 'desc', 'amount', 'balance', 'rate', 'note'],
+  row: ['date', 'desc', 'amount', 'balance', 'rate', 'note', 'ocr'],
 };
 const extra = (st) => {
   const out = new Set(), bad = (o, keys, where) => Object.keys(o).filter((k) => !keys.includes(k)).forEach((k) => out.add(`${where}.${k}`));

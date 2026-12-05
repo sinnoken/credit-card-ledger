@@ -52,11 +52,18 @@ const good = read(p1, p2);
     const memo = (date, col, amt, bal, y) => [left(date, 107, y), left('012 98765**4321*', 203, y), it(amt, col, y), it(bal, BAL, y)];
     const st = D.byId('ctbc').parse(read(p1, memo('2026/10/20', OUT, '250', '1,250', 80).concat(p2.slice(3))));
     assert.ok(!st.warn, st.warn);
-    assert.deepStrictEqual(st.accounts[0].rows.map((r) => [r.date, r.amount, r.balance]), [['2026-10-05', 500, 1500], ['2026-10-20', -250, 1250]]);
+    assert.deepStrictEqual(st.accounts[0].rows.map((r) => [r.date, r.amount, r.balance, r.note]), [['2026-10-05', 500, 1500, undefined], ['2026-10-20', -250, 1250, '012 98765**4321*']]);
     assert.ok(D.reconcile(st).ok);
     // 備註是純數字也一樣：金額取餘額前面那一段
     const num = D.byId('ctbc').parse(read(p1, [left('2026/10/20', 107, 80), left('98765', 203, 80), it('250', OUT, 80), it('1,250', BAL, 80)]));
-    assert.deepStrictEqual(num.accounts[0].rows[1], { date: '2026-10-20', desc: '', amount: -250, balance: 1250 });
+    const r1 = num.accounts[0].rows[1];
+    assert.deepStrictEqual([r1.date, r1.amount, r1.balance, r1.note], ['2026-10-20', -250, 1250, '98765']);
+  });
+
+  await t('摘要是圖片：每筆交易帶摘要欄的位置（頁、列、左右界），交給 app 的文字辨識，和信用卡相同', () => {
+    const st = D.byId('ctbc').parse(good);
+    assert.deepStrictEqual(st.accounts[0].rows.map((r) => r.ocr), [{ page: 1, y: 520, x0: 150, x1: 330 }, { page: 2, y: 80, x0: 150, x1: 330 }]);
+    assert.ok(st.accounts[0].rows.every((r) => r.desc === ''));                                  // filled by the app after OCR
   });
 
   await t('方向放錯欄：存入當支出，核對會抓到', () => {

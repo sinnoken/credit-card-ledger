@@ -98,6 +98,13 @@ const st = { bank: 'xbk', closing: '2026-10-31', accounts: [twd, usd, only] };
     assert.strictEqual(both.length, 4);
   });
 
+  await t('ocrDesc: the memo printed right after the 摘要 picture is read along with it; its digits come off the end', () => {
+    assert.strictEqual(D.ocrDesc('跨行轉999999999999**9999*', { note: '999 999999999**9999*' }), '跨行轉');
+    assert.strictEqual(D.ocrDesc('利息', {}), '利息');
+    assert.strictEqual(D.ocrDesc('ATM 2', {}), 'ATM 2');                 // no memo on the row: nothing taken off
+    assert.strictEqual(D.ocrDesc('999**', { note: '999**' }), '');        // only the memo: empty, the app then asks for a check
+  });
+
   await t('sameNo: a masked number matches the full one (each * is one digit) when every visible character agrees', () => {
     assert.ok(D.sameNo('400100***277', '400100522277'));
     assert.ok(D.sameNo('400 100***277', '400100-522-277'));

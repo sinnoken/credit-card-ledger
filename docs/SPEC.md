@@ -150,7 +150,8 @@ Bank deposit statements (存款／綜合對帳單): one file, several accounts. 
 Statement = { bank:id, closing:iso, accounts:[Account], warn?:string, rates?:{ USD:number, … } }   // rates: TWD per unit as the bank prints them (富邦 參考匯率, 將來銀行 參考折新臺幣匯率)
 Account   = { no, kind, ccy:'TWD'|'USD'|…|'外幣', opening:number|null, closing:number|null,
               term?:{ start:iso, end:iso, rate:number|null },   // a 定存's period and interest rate, when printed
-              name?, rows:[{ date:iso, desc, amount:+in/−out, balance:number|null, rate?, note? }] }   // currency as printed, never converted;
+              name?, rows:[{ date:iso, desc, amount:+in/−out, balance:number|null, rate?, note?, ocr? }] }   // currency as printed, never converted;
+              // ocr? = {page, y, x0, x1}: where the 摘要 picture is (中信); the app reads it like a card row's and fills desc;
               // '外幣' = a foreign account whose currency the layout does not give (中信: the currency is a picture).
               // name? = the account's name as printed (將來銀行 pockets); accountName uses it in place of the number's tail.
               // rows only check the balances: a deposit statement has no output rows (its money is already in the payslips and card bills)
@@ -164,7 +165,8 @@ CC.deposit.accountName(bankId, bankName, account, settings) → 帳戶名稱   /
 CC.deposit.DEFAULT_RATES = { USD, EUR, JPY, GBP, AUD, CAD, CHF, HKD, SGD, NZD, SEK, THB, ZAR, CNY }   // rough TWD per unit, last resort, shown as 預設（約略）
 CC.deposit.rates(ccys, files, settings) → { CCY: { rate, src:'fubon'|'nextbank'|'settings'|'default', month? } }   // D.RATE_BANKS order (富邦, then 將來銀行), the latest statement of that bank printing it; else settings.rates, else default; none for TWD/外幣/unknown
 CC.deposit.balanceRows(files, settings) → [{bank, bankId, account, no, kind, ccy, opening, inAmt, outAmt, closing, count, status:'ok'|'bad'|'balance', issue, file, asOf:iso, month:'YYYY-MM', rows}]   // asOf (截止日) = the statement's closing date; rows = the account's
-CC.deposit.txRows(lines) → [{bank, bankId, account, ccy, date, desc, note, inAmt|null, outAmt|null, balance, status, file}]   // 依交易明細: the rows of those lines, in order; an empty desc of a bank in D.IMAGE_DESC (中信: 摘要 is a picture) says so
+CC.deposit.txRows(lines) → [{bank, bankId, account, ccy, date, desc, note, inAmt|null, outAmt|null, balance, status, file}]   // 依交易明細: the rows of those lines, in order; an empty desc of a bank in D.IMAGE_DESC (中信: 摘要 is a picture, OCR not done) says so
+CC.deposit.ocrDesc(text, row) → string   // OCR text of a row's 摘要 picture without the memo digits read along with it (row.note set)
 // the same account in two statements (bank, currency, sameNo) is one line: the one with transactions wins; two different closing balances make it 'bad'
 CC.deposit.bankRows(lines, rates) → [{bank, bankId, accounts, bad, twd, fx:[{ccy, amount, rate, src, month?, twd}], fxTwd, total, missing:[ccy], from:iso, to:iso}]   // from / to: earliest and latest asOf of the lines added up
 // per bank, the latest month of each account only (a balance is a point in time): TWD closings summed; each foreign currency summed in its own unit and converted at rates[ccy]; a currency without a rate is in missing, never in total

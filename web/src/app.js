@@ -160,6 +160,8 @@
     f.st.rows = f.st.accounts.flatMap((a) => a.rows || []); // the generic row bookkeeping (build) reads st.rows
     f.rec = CC.deposit.reconcile(f.st);
     f.buf = null; f.file = null;
+    // 摘要 printed as a picture (中信): read it like a card statement's (for 依交易明細) before the file counts as read
+    if (f.st.rows.some((r) => r.ocr)) { f.read = read; f.status = "ocr"; f.ocrDone = false; return; }
     freeDoc(f);
     build(f);
   }
@@ -255,7 +257,7 @@
           const r = res[k] || { text: "", crop: null };
           const clean = CC.ocr.cleanup(r.text || "", S.settings.ocrFix);
           f.ocrInfo[i] = { text: r.text || "", clean, crop: r.crop || null, conf: r.conf };
-          rows[i].desc = clean || MANUAL;
+          rows[i].desc = (f.kind === "deposit" ? CC.deposit.ocrDesc(clean, rows[i]) : clean) || MANUAL;
         });
       }
     } catch (e) {

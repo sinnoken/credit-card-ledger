@@ -148,15 +148,17 @@ const payload = (f, mimeType) => ({ name: path.basename(f), mimeType, buffer: fs
       return {
         n: rows.length, want: lines.reduce((t, l) => t + l.count, 0), only: lines.filter((l) => !l.count).length,
         oneSide: rows.every((r) => (r[5] === '') !== (r[6] === '')), dates: rows.every((r) => /^\d{4}\/\d{2}\/\d{2}$/.test(r[3])),
-        ctbc: rows.filter((r) => r[0] === '中國信託').length, ctbcPic: rows.filter((r) => r[0] === '中國信託' && /摘要是圖片/.test(r[4])).length,
+        ctbc: rows.filter((r) => r[0] === '中國信託').length,
+        ctbcRead: rows.filter((r) => r[0] === '中國信託' && r[4] && r[4] !== '—' && !/摘要是圖片|需人工確認/.test(r[4])).length,
+        ctbcDesc: rows.filter((r) => r[0] === '中國信託').map((r) => r[4].replace(/\d/g, '9')),
         ctbcMonths: new Set(rows.filter((r) => r[0] === '中國信託').map((r) => r[3].slice(0, 7))).size,
         notes: rows.filter((r) => r[8]).length, transfer: rows.some((r) => r[0] === '將來銀行' && /^轉出至\(.+\);/.test(r[8])),
         btn: document.getElementById('btn-bal').textContent, note: document.getElementById('tx-note').textContent,
       };
     });
-    ok(tx.n === tx.want && tx.n > 0 && tx.oneSide && tx.dates && tx.ctbc > 0 && tx.ctbcPic === tx.ctbc && tx.ctbcMonths === 2 && tx.transfer
+    ok(tx.n === tx.want && tx.n > 0 && tx.oneSide && tx.dates && tx.ctbc > 0 && tx.ctbcRead === tx.ctbc && tx.ctbcMonths === 2 && tx.transfer
       && tx.btn === `複製明細（${tx.n} 筆）` && tx.note.includes(`另有 ${tx.only} 個帳戶只有餘額`),
-      `依交易明細: ${tx.n} rows (中信 ${tx.ctbc} over 2 months, ${tx.notes} with a 備註), ${tx.only} balance-only accounts noted`);
+      `依交易明細: ${tx.n} rows (中信 ${tx.ctbc} over 2 months, 摘要 read by OCR: ${tx.ctbcDesc.join('、')}; ${tx.notes} with a 備註), ${tx.only} balance-only accounts noted`);
     await page.click('#tx-head [data-tsort="date"]');
     const dates = await page.$$eval('#tx-body tr', (l) => l.map((tr) => tr.children[3].textContent));
     ok(dates.every((d, i) => !i || d >= dates[i - 1]), '依交易明細 sorts by 日期');

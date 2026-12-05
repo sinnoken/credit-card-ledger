@@ -220,6 +220,8 @@
    * 依交易明細: every row of the accounts D.balanceRows lists (so a merged duplicate statement counts once; two months both show),
    * in their order. Income and expense in their own columns; status is the account's, so a mismatching account marks its rows.
    */
+  /** OCR text of a row's 摘要 picture: a memo printed right after it (中信: digits and *) is read along; take it off the end. */
+  D.ocrDesc = (text, row) => (row && row.note ? String(text || "").replace(/[\d*\s]+$/, "") : String(text || "")).trim();
   // banks whose 摘要 is printed as a picture: an empty 摘要 says so instead of looking like a reading error
   D.IMAGE_DESC = { ctbc: "（摘要是圖片，見原對帳單）" };
   D.txRows = (lines) => (lines || []).flatMap((l) => (l.rows || []).map((r) => ({
