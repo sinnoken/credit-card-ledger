@@ -35,14 +35,21 @@
       }
       return a;
     };
-    let sec = "", cur = null, cols = null, pocket = "", depo = null, twdSum = 0;
+    let sec = "", cur = null, cols = null, pocket = "", depo = null, twdSum = 0, pending = "";
+    // a wrapped 備註 still waiting for its row when the account or section ends belongs to the last row read
+    const flush = () => {
+      const last = cur && cur.rows[cur.rows.length - 1];
+      if (pending && last) last.note = (last.note || "") + pending;
+      pending = "";
+    };
+    const open = (s) => (String(s || "").match(/\(/g) || []).length > (String(s || "").match(/\)/g) || []).length;
     for (const L of lines) {
       const t = nows(L.text), c = L.segs.map((s) => nows(s.t));
-      if (/^臺外幣帳戶總覽/.test(t)) { sec = "overview"; continue; }
-      if (/^(新臺幣|外幣)帳戶明細/.test(t)) { sec = "tx"; cur = null; continue; }
-      if (/^活存口袋明細/.test(t)) { sec = "pocket"; cur = null; pocket = ""; continue; }
-      if (/^定存口袋明細/.test(t)) { sec = "deposit"; cur = null; pocket = ""; continue; }
-      if (/^(N點|注意事項)/.test(t)) { sec = ""; continue; }
+      if (/^臺外幣帳戶總覽/.test(t)) { flush(); sec = "overview"; continue; }
+      if (/^(新臺幣|外幣)帳戶明細/.test(t)) { flush(); sec = "tx"; cur = null; continue; }
+      if (/^活存口袋明細/.test(t)) { flush(); sec = "pocket"; cur = null; pocket = ""; continue; }
+      if (/^定存口袋明細/.test(t)) { flush(); sec = "deposit"; cur = null; pocket = ""; continue; }
+      if (/^(N點|注意事項)/.test(t)) { flush(); sec = ""; continue; }
 
       if (sec === "overview") {
         // [帳戶號碼] 幣別 原幣別金額 參考折新臺幣匯率 新臺幣參考金額
@@ -54,6 +61,7 @@
       } else if (sec === "tx") {
         const head = /^帳號[:：](\d[\d*]+\d)/.exec(c[0] || "");
         if (head) {
+          flush();
           const ccy = c.find((s) => /^[A-Z]{3}$/.test(s));
           cur = ccy ? get(head[1], ccy) : null;
           const bal = cur && after(t, "餘額");
@@ -62,14 +70,23 @@
         }
         if (c.includes("收入") && c.includes("支出") && c.includes("餘額")) { // column edges: between the headers
           const x = (w) => L.segs[c.indexOf(w)];
-          cols = { inOut: (x("收入").x1 + x("支出").x0) / 2, outBal: (x("支出").x1 + x("餘額").x0) / 2 };
+          cols = { inOut: (x("收入").x1 + x("支出").x0) / 2, outBal: (x("支出").x1 + x("餘額").x0) / 2, note: x("餘額").x1 + 5 };
           continue;
         }
         if (!cur || !cols) continue;
         if (c[0] === "上期餘額") { const v = L.segs.find((s) => AMT_RE.test(nows(s.t))); if (v) cur.opening = money(nows(v.t)); continue; }
-        if (!MD_RE.test(c[0])) continue; // 備註 continuation lines (轉出至…, …;FT…)
+        if (!MD_RE.test(c[0])) {
+          // a 備註 too long for its cell wraps around the row: the part above opens a bracket (轉出至(…), the part below closes it
+          if (L.segs[0].x0 < cols.note) continue;
+          const text = L.segs.map((s) => s.t.trim()).join(" "), last = cur.rows[cur.rows.length - 1];
+          if (last && open(last.note)) last.note += text; else pending += text;
+          continue;
+        }
         const date = U.mdDate(c[0], closing);
-        const desc = L.segs.slice(1).filter((s) => !AMT_RE.test(nows(s.t)) && s.x1 < cols.inOut).map((s) => s.t.trim()).join(" ");
+        const words = L.segs.slice(1).filter((s) => !AMT_RE.test(nows(s.t)));
+        const desc = words.filter((s) => s.x1 < cols.inOut).map((s) => s.t.trim()).join(" ");
+        const note = pending + words.filter((s) => s.x1 >= cols.inOut).map((s) => s.t.trim()).join(" ");
+        pending = "";
         let amount = null, balance = null;
         for (const s of L.segs.slice(1)) {
           const v = nows(s.t);
@@ -78,7 +95,7 @@
           else if (s.x1 <= cols.outBal) amount = -Math.abs(money(v));
           else if (balance == null) balance = money(v);
         }
-        cur.rows.push({ date, desc, amount, balance });
+        cur.rows.push(note ? { date, desc, amount, balance, note } : { date, desc, amount, balance });
       } else if (sec === "pocket") {
         // pocket name on its own line, then 序號 ｜ 開立日期 ｜ 餘額; a pocket's own transactions are not read (balance only)
         const no = /^序號[:：](\d+)/.exec(c[0] || "");

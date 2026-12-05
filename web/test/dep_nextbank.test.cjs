@@ -76,9 +76,10 @@ t('parse: 帳單期間 end is the closing date; TWD transactions, foreign balanc
     ['123456****0003', '定存口袋', 'TWD', null, 1216805, 0]]);
   assert.deepStrictEqual(st.accounts.map((a) => D.accountName('nextbank', '將來銀行', a, {})),
     ['將來銀行0001', '將來銀行0002(USD)', '將來銀行0002(EUR)', '將來銀行0002(JPY)', '將來銀行我的旅行口袋', '將來銀行我的存錢口袋']);
+  // 備註: on the row, or wrapped around it (the line above opens a bracket that the line below closes)
   assert.deepStrictEqual(st.accounts[0].rows, [
-    { date: '2026-11-05', desc: '利息存入', amount: 45, balance: 9045 },
-    { date: '2026-11-10', desc: '轉入', amount: 4300, balance: 13345 },
+    { date: '2026-11-05', desc: '利息存入', amount: 45, balance: 9045, note: 'AAACT11111XYZ' },
+    { date: '2026-11-10', desc: '轉入', amount: 4300, balance: 13345, note: '轉入自(甲銀行 000-00000000001);FT00001ABC' },
     { date: '2026-11-20', desc: '轉出', amount: -1000, balance: 12345 }]);
   assert.deepStrictEqual(st.accounts[5].term, { start: '2026-01-15', end: '2027-01-15', rate: 1.7 });
   assert.strictEqual(st.warn, undefined);
@@ -115,6 +116,13 @@ t('an account in 總覽 with no 明細 of the same currency and amount (or the o
 t('a 定存 without a name line of its own does not take the name of the 活存 pocket before it', () => {
   const st = P().parse(read([page(1, COVER), page(2, OVERVIEW.concat(TWD_TX)), page(3, FX_TX.concat(POCKETS.filter(([y]) => y !== 380)))]));
   assert.deepStrictEqual(st.accounts.slice(-2).map((a) => a.name), ['我的旅行口袋', undefined]);
+});
+
+t('a wrapped 備註 left over when the section ends goes to the last row, not to the next account', () => {
+  const tail = TWD_TX.concat([[250, [[346, '轉出至(乙銀行 000-']]]]);
+  const st = P().parse(read([page(1, COVER), page(2, OVERVIEW.concat(tail)), page(3, FX_TX.concat(POCKETS))]));
+  assert.strictEqual(st.accounts[0].rows[2].note, '轉出至(乙銀行 000-');
+  assert.ok(st.accounts.slice(1).every((a) => a.rows.every((r) => !r.note)));
 });
 
 t('rows take the year of the period: a December statement keeps December 2026', () => {

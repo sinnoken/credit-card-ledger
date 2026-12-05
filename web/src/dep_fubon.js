@@ -55,7 +55,9 @@
         const d = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(L.segs[di].t), date = ymd(d[1], d[2], d[3]);
         const rowCcy = (L.segs.find((s) => /^[A-Z]{3}$/.test(s.t)) || {}).t;
         const rest = L.segs.slice(di + 1).filter((s) => s !== L.segs.find((x) => x.t === rowCcy));
-        const amts = rest.filter((s) => AMT_RE.test(s.t)), desc = rest.filter((s) => !AMT_RE.test(s.t)).map((s) => s.t).join(" ");
+        // 摘要 is the first text; any text after it (e.g. the 定存 an interest payment came from) is the 備註
+        const amts = rest.filter((s) => AMT_RE.test(s.t)), texts = rest.filter((s) => !AMT_RE.test(s.t)).map((s) => s.t.trim());
+        const desc = texts[0] || "", note = texts.slice(1).join(" ");
         if (no) {
           const ccy = rowCcy || (secCcy && secCcy !== "FX" ? secCcy : "");
           const same = accts.filter((a) => a.no === no);
@@ -77,7 +79,7 @@
           const dl = round2(bal - prevBal);
           if (Math.abs(Math.abs(dl) - v) < 0.005) amount = dl;
         }
-        cur.rows.push({ date, desc, amount, balance: bal });
+        cur.rows.push(note ? { date, desc, amount, balance: bal, note } : { date, desc, amount, balance: bal });
         if (bal != null) prevBal = bal; else if (prevBal != null) prevBal = round2(prevBal + amount);
       }
     }

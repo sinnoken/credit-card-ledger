@@ -47,10 +47,11 @@ t('parse: accounts, 承轉結餘 as opening, rows with direction and running bal
     ['00100100****11', '活期存款', 'TWD', 12345, 16276, 3],
     ['00200200****22', '活期存款', 'TWD', 0, 0, 0],
     ['00900900****33', '定期存款', 'TWD', null, 500000, 0]]);
-  assert.deepStrictEqual(st.accounts[0].rows.map((r) => [r.date, r.desc, r.amount, r.balance]), [
-    ['2026-10-01', '定存息 00900900330033', 1111, 13456],
-    ['2026-10-05', '跨行轉出', -200, 13256],
-    ['2026-10-09', '薪資', 3020, 16276]]);
+  // 摘要 is the first text; what follows it (the 定存 the interest came from) is the 備註
+  assert.deepStrictEqual(st.accounts[0].rows.map((r) => [r.date, r.desc, r.amount, r.balance, r.note]), [
+    ['2026-10-01', '定存息', 1111, 13456, '00900900330033'],
+    ['2026-10-05', '跨行轉出', -200, 13256, undefined],
+    ['2026-10-09', '薪資', 3020, 16276, undefined]]);
   assert.deepStrictEqual(st.accounts[2].term, { start: '2026-01-01', end: '2027-01-01', rate: 1.234 });
 });
 
