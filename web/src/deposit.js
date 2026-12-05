@@ -199,6 +199,7 @@
           closing: num(a.closing) ? a.closing : null, count: rows.length,
           status: !r.checked && r.ok ? "balance" : r.ok ? "ok" : "bad", issue: r.issue || "", file: f.name || "",
           asOf: (f.st && f.st.closing) || null, month: String((f.st && f.st.closing) || "").slice(0, 7), // 截止日: the statement's closing date
+          rows, // the account's transactions, for 依交易明細 (D.txRows)
         };
         // the same account in another statement of the same month, one of them only a balance list (a balance list and a
         // transaction statement): one line, the one with transactions; two different closing balances are a mismatch worth a look.
@@ -215,4 +216,13 @@
     }
     return out;
   };
+  /**
+   * 依交易明細: every row of the accounts D.balanceRows lists (so a merged duplicate statement counts once; two months both show),
+   * in their order. Income and expense in their own columns; status is the account's, so a mismatching account marks its rows.
+   */
+  D.txRows = (lines) => (lines || []).flatMap((l) => (l.rows || []).map((r) => ({
+    bank: l.bank, bankId: l.bankId, account: l.account, ccy: l.ccy, date: r.date || null, desc: r.desc || "", note: r.note || "",
+    inAmt: num(r.amount) && r.amount > 0 ? r.amount : null, outAmt: num(r.amount) && r.amount < 0 ? round2(-r.amount) : null,
+    balance: num(r.balance) ? r.balance : null, status: l.status, file: l.file,
+  })));
 })(globalThis);

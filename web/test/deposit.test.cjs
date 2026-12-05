@@ -80,6 +80,22 @@ const st = { bank: 'xbk', closing: '2026-10-31', accounts: [twd, usd, only] };
       ['範例銀行202', 'TWD', 1000, 500, 250, 9, 'bad', 2]]);
   });
 
+  await t('txRows: every row of the accounts in 帳戶餘額, income and expense apart; a merged duplicate statement counts once, two months both show', () => {
+    const tx = D.txRows(D.balanceRows([{ name: 'a.pdf', bank, st }], {}));
+    assert.deepStrictEqual(tx.map((x) => [x.bank, x.account, x.ccy, x.date, x.desc, x.inAmt, x.outAmt, x.balance, x.note, x.status, x.file]), [
+      ['範例銀行', '範例銀行101', 'TWD', '2026-10-05', '薪資', 500, null, 1500, '', 'ok', 'a.pdf'],
+      ['範例銀行', '範例銀行101', 'TWD', '2026-10-20', 'ATM 提款', null, 250, 1250, '', 'ok', 'a.pdf'],
+      ['範例銀行', '範例銀行321(USD)', 'USD', '2026-10-09', '手續費', null, 9.5, 90.5, '', 'ok', 'a.pdf']]);   // 777 has no rows
+    // the same account as a balance list too (same month): its rows once, from the statement with transactions
+    const list = { name: 'list.pdf', bank, st: { closing: '2026-10-31', accounts: [{ ...twd, rows: [], opening: null }] } };
+    assert.strictEqual(D.txRows(D.balanceRows([{ name: 'a.pdf', bank, st }, list], {})).length, 3);
+    // November too: both months' rows (they are different transactions); a mismatching account marks its rows bad
+    const nov = { name: 'nov.pdf', bank, st: { closing: '2026-11-30', accounts: [{ ...twd, opening: 1250, closing: 1, rows: [{ date: '2026-11-03', desc: '利息', amount: 2, balance: 1252, note: '備註' }] }] } };
+    const both = D.txRows(D.balanceRows([{ name: 'a.pdf', bank, st }, nov], {}));
+    assert.deepStrictEqual(both.slice(-1).map((x) => [x.date, x.inAmt, x.note, x.status, x.file]), [['2026-11-03', 2, '備註', 'bad', 'nov.pdf']]);
+    assert.strictEqual(both.length, 4);
+  });
+
   await t('sameNo: a masked number matches the full one (each * is one digit) when every visible character agrees', () => {
     assert.ok(D.sameNo('400100***277', '400100522277'));
     assert.ok(D.sameNo('400 100***277', '400100-522-277'));

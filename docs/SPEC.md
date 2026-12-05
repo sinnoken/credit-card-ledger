@@ -163,7 +163,8 @@ CC.deposit.sameNo(a, b)                    // each '*'/'X' is one digit: 400100*
 CC.deposit.accountName(bankId, bankName, account, settings) → 帳戶名稱   // settings.accounts[key] (a name for the masked number also finds the full one) or '<銀行><尾碼>' (+'(USD)' unless TWD)
 CC.deposit.DEFAULT_RATES = { USD, EUR, JPY, GBP, AUD, CAD, CHF, HKD, SGD, NZD, SEK, THB, ZAR, CNY }   // rough TWD per unit, last resort, shown as 預設（約略）
 CC.deposit.rates(ccys, files, settings) → { CCY: { rate, src:'fubon'|'nextbank'|'settings'|'default', month? } }   // D.RATE_BANKS order (富邦, then 將來銀行), the latest statement of that bank printing it; else settings.rates, else default; none for TWD/外幣/unknown
-CC.deposit.balanceRows(files, settings) → [{bank, bankId, account, no, kind, ccy, opening, inAmt, outAmt, closing, count, status:'ok'|'bad'|'balance', issue, file, asOf:iso, month:'YYYY-MM'}]   // asOf (截止日) = the statement's closing date
+CC.deposit.balanceRows(files, settings) → [{bank, bankId, account, no, kind, ccy, opening, inAmt, outAmt, closing, count, status:'ok'|'bad'|'balance', issue, file, asOf:iso, month:'YYYY-MM', rows}]   // asOf (截止日) = the statement's closing date; rows = the account's
+CC.deposit.txRows(lines) → [{bank, bankId, account, ccy, date, desc, note, inAmt|null, outAmt|null, balance, status, file}]   // 依交易明細: the rows of those lines, in order
 // the same account in two statements (bank, currency, sameNo) is one line: the one with transactions wins; two different closing balances make it 'bad'
 CC.deposit.bankRows(lines, rates) → [{bank, bankId, accounts, bad, twd, fx:[{ccy, amount, rate, src, month?, twd}], fxTwd, total, missing:[ccy], from:iso, to:iso}]   // from / to: earliest and latest asOf of the lines added up
 // per bank, the latest month of each account only (a balance is a point in time): TWD closings summed; each foreign currency summed in its own unit and converted at rates[ccy]; a currency without a rate is in missing, never in total
