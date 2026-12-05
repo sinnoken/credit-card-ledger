@@ -244,6 +244,22 @@ const st = { bank: 'xbk', closing: '2026-10-31', accounts: [twd, usd, only] };
     assert.deepStrictEqual([D.bankTotal([a, one]).from, D.bankTotal([a, one]).to, D.asOfText({})], ['2026-09-30', '2026-10-30', '']);
   });
 
+  await t('export 交易明細: TSV and sheet with income and expense apart, a mismatching account red; a 中信 row says its 摘要 is a picture', async () => {
+    const ctbc = { id: 'ctbc', name: '中國信託' };
+    const pic = { name: 'c.pdf', bank: ctbc, st: { closing: '2026-10-31', accounts: [{ no: '11111**2222*', kind: '存款', ccy: 'TWD', opening: 10, closing: 5, rows: [{ date: '2026-10-02', desc: '', amount: -4, balance: 6 }] }] } };
+    const tx = D.txRows(D.balanceRows([{ name: 'a.pdf', bank, st }, pic], {}));
+    const tsv = E.txTSV(tx).split('\n').map((l) => l.split('\t'));
+    assert.deepStrictEqual(tsv[0], E.TX_HEAD);
+    assert.deepStrictEqual(tsv[1], ['範例銀行', '範例銀行101', 'TWD', '2026/10/5', '薪資', '500', '', '1500', '', 'OK', 'a.pdf']);
+    assert.deepStrictEqual(tsv[4], ['中國信託', '中國信託', 'TWD', '2026/10/2', '（摘要是圖片，見原對帳單）', '', '4', '6', '', '不符', 'c.pdf']);
+    const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await E.toXlsx([], [], D.balanceRows([{ name: 'a.pdf', bank, st }], {}), null, tx));
+    const ws = wb.getWorksheet(E.TX_SHEET);
+    assert.deepStrictEqual([ws.getRow(2).getCell(4).value.toISOString().slice(0, 10), ws.getRow(2).getCell(6).value, ws.getRow(3).getCell(7).value], ['2026-10-05', 500, 250]);
+    assert.strictEqual(ws.getRow(5).getCell(1).fill.fgColor.argb, 'FF' + E.FILL_BAD);
+    assert.strictEqual(String(ws.autoFilter), 'A1:K1');
+    assert.ok(!(await (async () => { const w2 = new ExcelJS.Workbook(); await w2.xlsx.load(await E.toXlsx([], [], D.balanceRows([{ name: 'a.pdf', bank, st }], {}), null, [])); return w2.getWorksheet(E.TX_SHEET); })()), 'no 交易明細 sheet without rows');
+  });
+
   await t('export 銀行彙整: TSV and sheet, one line per bank, 總計 last, the rate and its source on every line', async () => {
     const L = (bankId, ccy, closing, status = 'ok') => ({ bank: bankId === 'a' ? '甲銀行' : '乙銀行', bankId, ccy, closing, status, asOf: bankId === 'a' ? '2026-10-31' : '2026-10-30' });
     const fubon = { name: 'f.pdf', bank: { id: 'fubon', name: '台北富邦' }, st: { closing: '2026-10-31', accounts: [], rates: { USD: 30 } } };

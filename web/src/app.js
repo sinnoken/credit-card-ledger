@@ -28,8 +28,9 @@
     filter: "pending",
     sort: null,             // {key, dir: 1|-1} from a review-table header click; null = file order
     balSort: null,          // the same for the 帳戶餘額 table; null = statement order
-    balView: "acct",        // 帳戶餘額 shown per account ('acct') or per bank with foreign currencies in TWD ('bank')
+    balView: "bank",        // 帳戶餘額 shown per transaction ('tx'), per account ('acct') or per bank with foreign currencies in TWD ('bank')
     sumSort: null,          // sort of the per-bank table
+    txSort: null,           // sort of the per-transaction table
     cursor: null,
     open: new Set(),        // expanded row ids
     openFiles: new Set(),
@@ -90,6 +91,10 @@
   };
   const SUM_KEYS = {
     bank: (x) => x.bank, asOf: (x) => x.to, accounts: (x) => x.accounts, twd: (x) => x.twd, fxTwd: (x) => (x.fx.length ? x.fxTwd : null), total: (x) => x.total, bad: (x) => x.bad,
+  };
+  const TX_KEYS = {
+    bank: (x) => x.bank, account: (x) => x.account, ccy: (x) => x.ccy, date: (x) => x.date, desc: (x) => x.desc || null,
+    in: (x) => x.inAmt, out: (x) => x.outAmt, balance: (x) => x.balance, note: (x) => x.note || null,
   };
   /** Lines sorted by s = {key, dir} over keys (a missing value stays last); null = the given order. */
   function sortLines(list, s, keys) {
@@ -670,15 +675,24 @@
     if (!b.length) return;
     const bad = b.filter((x) => x.status === "bad").length;
     $("#bal-title").textContent = `帳戶餘額（${b.length} 個帳戶${bad ? "，" + bad + " 個不符" : ""}）`;
-    const bank = S.balView === "bank", sums = bankSums();
-    doc.querySelectorAll("#bal-view [data-balview]").forEach((v) => v.setAttribute("aria-pressed", String(v.dataset.balview === S.balView)));
-    $("#bal-acct").hidden = bank; $("#bal-bank").hidden = !bank;
-    $("#btn-bal").textContent = bank ? `複製彙整（${sums.rows.length} 家）` : `複製餘額（${b.length}）`;
+    const v = S.balView, sums = bankSums(), tx = CC.deposit.txRows(b);
+    doc.querySelectorAll("#bal-view [data-balview]").forEach((el) => el.setAttribute("aria-pressed", String(el.dataset.balview === v)));
+    $("#bal-tx").hidden = v !== "tx"; $("#bal-acct").hidden = v !== "acct"; $("#bal-bank").hidden = v !== "bank";
+    $("#btn-bal").textContent = v === "bank" ? `複製彙整（${sums.rows.length} 家）` : v === "tx" ? `複製明細（${tx.length} 筆）` : `複製餘額（${b.length}）`;
     renderSums(sums);
+    renderTx(tx, b.filter((x) => !x.count).length);
     markSort("#bal-head", "data-bsort", S.balSort);
     $("#bal-body").innerHTML = sortLines(b, S.balSort, BAL_KEYS).map((x) => `<tr${x.status === "bad" ? ' class="bad"' : ""} title="${esc(x.issue)}"><td>${esc(x.bank)}</td><td>${esc(x.account)}</td><td>${esc(x.ccy)}</td><td>${ymd(x.asOf)}</td>
       <td class="n">${moneyFx(x.opening)}</td><td class="n">${x.count ? moneyFx(x.inAmt) : "—"}</td><td class="n">${x.count ? moneyFx(x.outAmt) : "—"}</td><td class="n">${moneyFx(x.closing)}</td>
       <td>${x.status === "bad" ? "不符" : x.status === "ok" ? "OK" : "只有餘額"}</td></tr>`).join("");
+  }
+  /** 依交易明細: every transaction of the accounts above; a mismatching account's rows are marked. */
+  function renderTx(tx, balanceOnly) {
+    markSort("#tx-head", "data-tsort", S.txSort);
+    $("#tx-body").innerHTML = sortLines(tx, S.txSort, TX_KEYS).map((x) => `<tr${x.status === "bad" ? ' class="bad" title="這個帳戶核對不符"' : ""}>
+      <td>${esc(x.bank)}</td><td>${esc(x.account)}</td><td>${esc(x.ccy)}</td><td>${ymd(x.date)}</td><td>${esc(x.desc) || "—"}</td>
+      <td class="n">${x.inAmt == null ? "" : moneyFx(x.inAmt)}</td><td class="n">${x.outAmt == null ? "" : moneyFx(x.outAmt)}</td><td class="n">${moneyFx(x.balance)}</td><td>${esc(x.note)}</td></tr>`).join("");
+    $("#tx-note").textContent = (tx.length ? "" : "這些對帳單沒有交易明細。") + (balanceOnly ? `另有 ${balanceOnly} 個帳戶只有餘額，沒有明細。` : "");
   }
   function renderSums(sums) {
     const fx = (x) => x.fx.map((y) => `${esc(y.ccy)} ${moneyFx(y.amount)}`).join("<br>") || "—";
@@ -726,13 +740,14 @@
     $("#btn-fixed").textContent = `複製固定（${fixed}）`; $("#btn-float").textContent = `複製浮動（${flo}）`;
     $("#btn-pay").textContent = `複製繳費（${pay}）`; $("#btn-income").textContent = `複製收入（${inc}）`;
     $("#btn-bank").textContent = `複製轉帳（${bank}）`;
-    const extra = (inc ? [CC.exporter.INCOME_SHEET] : []).concat(bank ? [CC.exporter.BANK_SHEET] : [], bals ? [CC.exporter.BAL_SHEET, CC.exporter.SUM_SHEET] : []);
+    const txn = bals ? CC.deposit.txRows(balanceLines()).length : 0;
+    const extra = (inc ? [CC.exporter.INCOME_SHEET] : []).concat(bank ? [CC.exporter.BANK_SHEET] : [], bals ? [CC.exporter.BAL_SHEET, CC.exporter.SUM_SHEET] : [], txn ? [CC.exporter.TX_SHEET] : []);
     const pend = S.rows.filter(isPending).length;
     $("#export-summary").textContent = !rows.length && !bals ? "等明細出來" : running ? "還在處理帳單…" :
       pend ? `還有 ${pend} 筆待確認，也可以先匯出` : "可以匯出了";
     $("#export-hint").textContent = S.dl === null
       ? "這個環境不能存檔，請用「複製固定」「複製浮動」「複製繳費」" + (inc ? "「複製收入」" : "") + (bank ? "「複製轉帳」" : "") + "，貼到活頁簿對應的工作表。複製的內容含標題列。"
-      : "Excel 檔含「固定」「浮動」「核對結果」「繳費」" + extra.map((x) => `「${x}」`).join("") + "四五六七八"[extra.length] + "張工作表。複製的內容含標題列，可直接貼到活頁簿。";
+      : "Excel 檔含「固定」「浮動」「核對結果」「繳費」" + extra.map((x) => `「${x}」`).join("") + "四五六七八九"[extra.length] + "張工作表。複製的內容含標題列，可直接貼到活頁簿。";
   }
   function exportRows(sheet) {
     return S.rows.filter((r) => !r.excluded && (!sheet || r.sheet === sheet))
@@ -759,7 +774,7 @@
   async function doXlsx() {
     const btn = $("#btn-xlsx"); btn.disabled = true; msg("#export-msg", "產生 Excel 中…");
     try {
-      const buf = await CC.exporter.toXlsx(exportRows(), checks(), balanceLines(), bankSums());
+      const buf = await CC.exporter.toXlsx(exportRows(), checks(), balanceLines(), bankSums(), CC.deposit.txRows(balanceLines()));
       const close = S.files.map((f) => f.st && f.st.closing).filter(Boolean).sort().pop() || new Date().toISOString().slice(0, 10);
       const name = `信用卡明細_${close.slice(0, 4)}${close.slice(5, 7)}.xlsx`;
       await CC.exporter.save(name, buf);
@@ -768,10 +783,10 @@
     renderExport(); renderSteps();
   }
   function doCopy(sheet) {
-    const X = CC.exporter, pay = sheet === "繳費", bal = sheet === X.BAL_SHEET, sum = sheet === X.SUM_SHEET, box = $("#tsv-box"), ta = $("#tsv-text");
+    const X = CC.exporter, pay = sheet === "繳費", bal = sheet === X.BAL_SHEET, sum = sheet === X.SUM_SHEET, txs = sheet === X.TX_SHEET, box = $("#tsv-box"), ta = $("#tsv-text");
     const sums = sum ? bankSums() : null;
-    const rows = pay ? X.payRows(checks()) : bal ? balanceLines() : sum ? sums.rows : exportRows(sheet);
-    const tsv = pay ? X.payTSV(checks()) : bal ? X.balanceTSV(rows) : sum ? X.bankSumTSV(sums) : sheet === X.INCOME_SHEET ? X.incomeTSV(rows) : sheet === X.BANK_SHEET ? X.bankTSV(rows) : X.toTSV(rows);
+    const rows = pay ? X.payRows(checks()) : bal ? balanceLines() : sum ? sums.rows : txs ? CC.deposit.txRows(balanceLines()) : exportRows(sheet);
+    const tsv = pay ? X.payTSV(checks()) : bal ? X.balanceTSV(rows) : sum ? X.bankSumTSV(sums) : txs ? X.txTSV(rows) : sheet === X.INCOME_SHEET ? X.incomeTSV(rows) : sheet === X.BANK_SHEET ? X.bankTSV(rows) : X.toTSV(rows);
     const fallback = () => {
       box.hidden = false; ta.value = tsv; ta.focus(); ta.select();
       msg("#export-msg", `瀏覽器不讓程式寫入剪貼簿，${sheet} ${rows.length} 筆已選取在下面，請自行複製。`, "bad");
@@ -781,7 +796,7 @@
       if (!p) return fallback();
       p.then(() => {
         box.hidden = true; S.exported = true;
-        msg("#export-msg", bal || sum ? `已複製${sheet} ${rows.length} 筆（含標題列），貼到任一空白工作表對照；帳本本身沒有這張表。`
+        msg("#export-msg", bal || sum || txs ? `已複製${sheet} ${rows.length} 筆（含標題列），貼到任一空白工作表對照；帳本本身沒有這張表。`
           : `已複製${sheet} ${rows.length} 筆（含標題列），貼到活頁簿「${CC.settings.sheetLabel(sheet)}」工作表。`, "ok");
         renderSteps();
       }, fallback);
@@ -980,10 +995,16 @@
     $("#btn-pay").addEventListener("click", () => doCopy("繳費"));
     $("#btn-income").addEventListener("click", () => doCopy(CC.exporter.INCOME_SHEET));
     $("#btn-bank").addEventListener("click", () => doCopy(CC.exporter.BANK_SHEET));
-    $("#btn-bal").addEventListener("click", () => doCopy(S.balView === "bank" ? CC.exporter.SUM_SHEET : CC.exporter.BAL_SHEET));
+    $("#btn-bal").addEventListener("click", () => doCopy({ bank: CC.exporter.SUM_SHEET, tx: CC.exporter.TX_SHEET }[S.balView] || CC.exporter.BAL_SHEET));
     $("#bal-view").addEventListener("click", (e) => {
       const v = e.target.closest("[data-balview]"); if (!v) return;
       S.balView = v.dataset.balview; renderBalances();
+    });
+    $("#tx-head").addEventListener("click", (e) => {
+      const h = e.target.closest("[data-tsort]"); if (!h) return;
+      const s = S.txSort, key = h.dataset.tsort;
+      S.txSort = !s || s.key !== key ? { key, dir: 1 } : s.dir === 1 ? { key, dir: -1 } : null;
+      renderBalances();
     });
     $("#sum-head").addEventListener("click", (e) => {
       const h = e.target.closest("[data-ssort]"); if (!h) return;

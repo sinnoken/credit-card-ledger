@@ -91,6 +91,14 @@ const payload = (f, mimeType) => ({ name: path.basename(f), mimeType, buffer: fs
     const balCol = () => page.$$eval('#bal-body tr', (l) => l.map((tr) => tr.children[7].textContent));
     const toN = (s) => (s === '—' ? null : +s.replace(/,/g, ''));
     await page.evaluate(() => { document.getElementById('bal-box').open = true; });
+    // opens on 依銀行彙整; the three views are named 依交易明細 / 依帳戶 / 依銀行彙整
+    const first = await page.evaluate(() => ({
+      labels: [...document.querySelectorAll('#bal-view [data-balview]')].map((b) => b.textContent).join('/'),
+      pressed: document.querySelector('#bal-view [aria-pressed="true"]').dataset.balview,
+      shown: ['bal-tx', 'bal-acct', 'bal-bank'].filter((id) => !document.getElementById(id).hidden).join(),
+    }));
+    ok(first.labels === '依交易明細/依帳戶/依銀行彙整' && first.pressed === 'bank' && first.shown === 'bal-bank', `帳戶餘額 opens on 依銀行彙整 (${JSON.stringify(first)})`);
+    await page.click('#bal-view [data-balview="acct"]');
     const before = await balCol();
     const asOf = await page.evaluate(() => ({
       acct: [...document.querySelectorAll('#bal-body tr')].map((tr) => tr.children[3].textContent),
@@ -108,7 +116,7 @@ const payload = (f, mimeType) => ({ name: path.basename(f), mimeType, buffer: fs
     const ordered = (a, dir) => { const v = a.filter((x) => x != null); return v.every((x, i) => !i || (x - v[i - 1]) * dir >= 0) && a.slice(v.length).every((x) => x == null); };
     ok(upAria === 'ascending' && ordered(up, 1) && ordered(down, -1) && JSON.stringify(back) === JSON.stringify(before) && aria === 0,
       `帳戶餘額 sorts by 月底 up, down, then back to statement order (${up.length} rows)`);
-    // 照銀行彙整: one line per bank, the 總計 equals every month-end balance at the rate the 富邦 statement prints (worked out here, not by the app)
+    // 依銀行彙整: one line per bank, the 總計 equals every month-end balance at the rate the 富邦 statement prints (worked out here, not by the app)
     await page.click('#bal-view [data-balview="bank"]');
     const sum = await page.evaluate(() => {
       const S = CC.app.state, files = S.files.filter((f) => f.kind === 'deposit');
@@ -128,10 +136,30 @@ const payload = (f, mimeType) => ({ name: path.basename(f), mimeType, buffer: fs
     });
     ok(sum.banks === sum.distinct && sum.older > 0 && sum.unknown === 0 && Math.abs(sum.shown - sum.want) <= 1 && /台北富邦 2026-10 月底買匯/.test(sum.rates) && !/預設|缺匯率/.test(sum.rates)
       && /^複製彙整（\d+ 家）$/.test(sum.btn) && sum.views.join() === 'true,false' && sum.pressed === 'true',
-      `照銀行彙整: ${sum.banks} banks, 總計 matches the latest month-end balance of each account (${sum.older} older left out) at the 富邦 rates, rates named as 富邦's`);
+      `依銀行彙整: ${sum.banks} banks, 總計 matches the latest month-end balance of each account (${sum.older} older left out) at the 富邦 rates, rates named as 富邦's`);
     await page.click('#sum-head [data-ssort="total"]');
     const totals = await page.$$eval('#sum-body tr', (l) => l.map((tr) => +tr.children[6].textContent.replace(/,/g, '')));
     ok(totals.every((x, i) => !i || x >= totals[i - 1]), '銀行彙整 sorts by 合計 too');
+    // 依交易明細: every row of the listed accounts (both 中信 months), income and expense apart, 中信's picture 摘要 said so, notes read
+    await page.click('#bal-view [data-balview="tx"]');
+    const tx = await page.evaluate(() => {
+      const S = CC.app.state, lines = CC.deposit.balanceRows(S.files.filter((f) => f.kind === 'deposit'), S.settings);
+      const rows = [...document.querySelectorAll('#tx-body tr')].map((tr) => [...tr.children].map((td) => td.textContent));
+      return {
+        n: rows.length, want: lines.reduce((t, l) => t + l.count, 0), only: lines.filter((l) => !l.count).length,
+        oneSide: rows.every((r) => (r[5] === '') !== (r[6] === '')), dates: rows.every((r) => /^\d{4}\/\d{2}\/\d{2}$/.test(r[3])),
+        ctbc: rows.filter((r) => r[0] === '中國信託').length, ctbcPic: rows.filter((r) => r[0] === '中國信託' && /摘要是圖片/.test(r[4])).length,
+        ctbcMonths: new Set(rows.filter((r) => r[0] === '中國信託').map((r) => r[3].slice(0, 7))).size,
+        notes: rows.filter((r) => r[8]).length, transfer: rows.some((r) => r[0] === '將來銀行' && /^轉出至\(.+\);/.test(r[8])),
+        btn: document.getElementById('btn-bal').textContent, note: document.getElementById('tx-note').textContent,
+      };
+    });
+    ok(tx.n === tx.want && tx.n > 0 && tx.oneSide && tx.dates && tx.ctbc > 0 && tx.ctbcPic === tx.ctbc && tx.ctbcMonths === 2 && tx.transfer
+      && tx.btn === `複製明細（${tx.n} 筆）` && tx.note.includes(`另有 ${tx.only} 個帳戶只有餘額`),
+      `依交易明細: ${tx.n} rows (中信 ${tx.ctbc} over 2 months, ${tx.notes} with a 備註), ${tx.only} balance-only accounts noted`);
+    await page.click('#tx-head [data-tsort="date"]');
+    const dates = await page.$$eval('#tx-body tr', (l) => l.map((tr) => tr.children[3].textContent));
+    ok(dates.every((d, i) => !i || d >= dates[i - 1]), '依交易明細 sorts by 日期');
     await page.click('#bal-view [data-balview="acct"]');
   }
   ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));

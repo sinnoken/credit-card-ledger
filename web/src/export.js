@@ -37,6 +37,10 @@
   E.SUM_SHEET = "銀行彙整";
   E.SUM_HEAD = ["銀行", "截止日", "帳戶數", "台幣", "外幣（原幣）", "外幣折台幣", "合計（台幣）", "不符", "匯率"];
   E.SUM_WIDTHS = [12, 22, 8, 16, 28, 16, 16, 7, 48];
+  // their transactions, for reference only (CC.deposit.txRows): not a ledger sheet, nothing here is counted again
+  E.TX_SHEET = "交易明細";
+  E.TX_HEAD = ["銀行", "帳戶", "幣別", "日期", "摘要", "存入", "支出", "餘額", "備註", "核對", "來源"];
+  E.TX_WIDTHS = [12, 22, 7, 11, 26, 14, 14, 14, 40, 8, 36];
   const fxText = (fx) => (fx || []).map((x) => `${x.ccy} ${x.amount}`).join("、");
   const asOf = (x) => CC.deposit.asOfText(x, (d) => E.slashDate(d));
   const sumLines = (sums) => (sums.rows || []).map((b) => [b.bank, asOf(b), b.accounts, b.twd, fxText(b.fx), b.fx.length ? b.fxTwd : null, b.total, b.bad || null,
@@ -154,7 +158,12 @@
     return lines.join("\n");
   };
 
-  /** 銀行彙整 as TSV: sums = { rows: CC.deposit.bankRows, total: CC.deposit.bankTotal }; the last line is 總計. */
+  /** 交易明細 as TSV (CC.deposit.txRows): one row per transaction. */
+  E.txTSV = (tx) => [E.TX_HEAD.join("\t")].concat((tx || []).map((x) => [E.textCell(x.bank), E.textCell(x.account), E.textCell(x.ccy), E.slashDate(x.date),
+    E.textCell(x.desc), amountCell(x.inAmt), amountCell(x.outAmt), amountCell(x.balance), E.textCell(x.note), E.textCell(BAL_STATUS[x.status] || x.status),
+    E.textCell(x.file)].join("\t"))).join("\n");
+
+  /** 銀行彙整 as TSV: sums ={ rows: CC.deposit.bankRows, total: CC.deposit.bankTotal }; the last line is 總計. */
   E.bankSumTSV = (sums) => [E.SUM_HEAD.join("\t")].concat(sumLines(sums).map((l) =>
     l.map((v, i) => ([3, 5, 6].includes(i) ? amountCell(v) : v == null ? "" : i === 1 || i === 2 || i === 7 ? String(v) : E.textCell(v))).join("\t"))).join("\n");
 
@@ -163,7 +172,7 @@
   const resultText = (ck) => (ck.error ? (/^(需核對|不符)/.test(ck.error) ? ck.error : "錯誤：" + ck.error) : ck.ok ? "OK" : "不符，請檢查");
 
   /** rows: OutRow[]; checks: [{file, bank, closing, prev, cur, total, expect, ok, count, error?, due?, card?}]; bals: CC.deposit.balanceRows lines (optional) → ArrayBuffer */
-  E.toXlsx = async (rows, checks, bals, sums) => {
+  E.toXlsx = async (rows, checks, bals, sums, tx) => {
     const X = g.ExcelJS;
     if (!X) throw new Error("Excel 元件尚未載入");
     const wb = new X.Workbook();
@@ -247,6 +256,18 @@
       });
       E.SUM_WIDTHS.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
       ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1 + lines.length - 1, column: E.SUM_HEAD.length } };
+    }
+    if (tx && tx.length) {
+      const wt = wb.addWorksheet(E.TX_SHEET, { views: [{ state: "frozen", xSplit: 0, ySplit: 1, topLeftCell: "A2" }] });
+      wt.addRow(E.TX_HEAD).eachCell((c) => { c.font = { bold: true }; });
+      for (const x of tx) {
+        const r = wt.addRow([x.bank, x.account, x.ccy, E.toDate(x.date), x.desc, x.inAmt, x.outAmt, x.balance, x.note, BAL_STATUS[x.status] || x.status, x.file]);
+        r.getCell(4).numFmt = "yyyy/m/d";
+        for (const c of [6, 7, 8]) r.getCell(c).numFmt = "#,##0.00";
+        if (x.status === "bad") for (let i = 1; i <= E.TX_HEAD.length; i++) r.getCell(i).fill = fill(E.FILL_BAD);
+      }
+      E.TX_WIDTHS.forEach((w, i) => { wt.getColumn(i + 1).width = w; });
+      wt.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: E.TX_HEAD.length } };
     }
     const buf = await wb.xlsx.writeBuffer();
     // Node returns a Buffer; normalise to an exact ArrayBuffer

@@ -164,14 +164,14 @@ CC.deposit.accountName(bankId, bankName, account, settings) → 帳戶名稱   /
 CC.deposit.DEFAULT_RATES = { USD, EUR, JPY, GBP, AUD, CAD, CHF, HKD, SGD, NZD, SEK, THB, ZAR, CNY }   // rough TWD per unit, last resort, shown as 預設（約略）
 CC.deposit.rates(ccys, files, settings) → { CCY: { rate, src:'fubon'|'nextbank'|'settings'|'default', month? } }   // D.RATE_BANKS order (富邦, then 將來銀行), the latest statement of that bank printing it; else settings.rates, else default; none for TWD/外幣/unknown
 CC.deposit.balanceRows(files, settings) → [{bank, bankId, account, no, kind, ccy, opening, inAmt, outAmt, closing, count, status:'ok'|'bad'|'balance', issue, file, asOf:iso, month:'YYYY-MM', rows}]   // asOf (截止日) = the statement's closing date; rows = the account's
-CC.deposit.txRows(lines) → [{bank, bankId, account, ccy, date, desc, note, inAmt|null, outAmt|null, balance, status, file}]   // 依交易明細: the rows of those lines, in order
+CC.deposit.txRows(lines) → [{bank, bankId, account, ccy, date, desc, note, inAmt|null, outAmt|null, balance, status, file}]   // 依交易明細: the rows of those lines, in order; an empty desc of a bank in D.IMAGE_DESC (中信: 摘要 is a picture) says so
 // the same account in two statements (bank, currency, sameNo) is one line: the one with transactions wins; two different closing balances make it 'bad'
 CC.deposit.bankRows(lines, rates) → [{bank, bankId, accounts, bad, twd, fx:[{ccy, amount, rate, src, month?, twd}], fxTwd, total, missing:[ccy], from:iso, to:iso}]   // from / to: earliest and latest asOf of the lines added up
 // per bank, the latest month of each account only (a balance is a point in time): TWD closings summed; each foreign currency summed in its own unit and converted at rates[ccy]; a currency without a rate is in missing, never in total
 CC.deposit.bankTotal(rows) → {accounts, bad, twd, fxTwd, total, missing, from, to}   // the 總計 line
 CC.deposit.asOfText(x, fmt?) → string   // 截止日 of a bank line or the total: fmt(to), or 'fmt(from)～fmt(to)' when they differ; '' without dates
 CC.deposit.rateSrc(x) / rateText(fx)   // '台北富邦 2026-10 月底買匯' | '設定' | '預設，約略' | '缺匯率'
-CC.exporter.balanceTSV(rows) / bankSumTSV({rows, total}) / toXlsx(rows, checks, balances, sums)   // 帳戶餘額: one line per account; 銀行彙整: one per bank, 總計 last, rates named
+CC.exporter.balanceTSV(rows) / bankSumTSV({rows, total}) / txTSV(txRows) / toXlsx(rows, checks, balances, sums, txRows)   // 帳戶餘額: one line per account; 銀行彙整: one per bank, 總計 last, rates named; 交易明細: one per row, a mismatching account red (reference only, not a ledger sheet)
 ```
 A deposit file's check line carries kind 'deposit' (kept out of 繳費). Decryption and passwords are the credit-card flow: same chips, same per-file retry.
 

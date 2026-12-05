@@ -220,8 +220,10 @@
    * 依交易明細: every row of the accounts D.balanceRows lists (so a merged duplicate statement counts once; two months both show),
    * in their order. Income and expense in their own columns; status is the account's, so a mismatching account marks its rows.
    */
+  // banks whose 摘要 is printed as a picture: an empty 摘要 says so instead of looking like a reading error
+  D.IMAGE_DESC = { ctbc: "（摘要是圖片，見原對帳單）" };
   D.txRows = (lines) => (lines || []).flatMap((l) => (l.rows || []).map((r) => ({
-    bank: l.bank, bankId: l.bankId, account: l.account, ccy: l.ccy, date: r.date || null, desc: r.desc || "", note: r.note || "",
+    bank: l.bank, bankId: l.bankId, account: l.account, ccy: l.ccy, date: r.date || null, desc: r.desc || D.IMAGE_DESC[l.bankId] || "", note: r.note || "",
     inAmt: num(r.amount) && r.amount > 0 ? r.amount : null, outAmt: num(r.amount) && r.amount < 0 ? round2(-r.amount) : null,
     balance: num(r.balance) ? r.balance : null, status: l.status, file: l.file,
   })));
