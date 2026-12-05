@@ -31,6 +31,8 @@ const st = { bank: 'xbk', closing: '2026-10-31', accounts: [twd, usd, only] };
     assert.strictEqual(D.tail('90001234****53'), '53');
     assert.strictEqual(D.accountName('xbk', '範例銀行', twd, {}), '範例銀行101');
     assert.strictEqual(D.accountName('xbk', '範例銀行', usd, {}), '範例銀行321(USD)');
+    assert.strictEqual(D.accountName('ctbc', '中國信託', { no: '12345**6789*', ccy: 'TWD' }, {}), '中國信託6789');   // a mask at the very end (中信)
+    assert.strictEqual(D.accountName('ctbc', '中國信託', { no: '12345**6789**', ccy: 'TWD' }, {}), '中國信託6789');
     assert.strictEqual(D.accountName('xbk', '範例銀行', twd, { accounts: { 'xbk:123456***101': '薪轉戶' } }), '薪轉戶');
     // a name printed on the statement (a 將來銀行 pocket) replaces the tail; the user's own name still wins
     const pocket = { no: '00011', name: '我的旅行口袋', ccy: 'TWD' };
@@ -251,7 +253,7 @@ const st = { bank: 'xbk', closing: '2026-10-31', accounts: [twd, usd, only] };
     const tsv = E.txTSV(tx).split('\n').map((l) => l.split('\t'));
     assert.deepStrictEqual(tsv[0], E.TX_HEAD);
     assert.deepStrictEqual(tsv[1], ['範例銀行', '範例銀行101', 'TWD', '2026/10/5', '薪資', '500', '', '1500', '', 'OK', 'a.pdf']);
-    assert.deepStrictEqual(tsv[4], ['中國信託', '中國信託', 'TWD', '2026/10/2', '（摘要是圖片，見原對帳單）', '', '4', '6', '', '不符', 'c.pdf']);
+    assert.deepStrictEqual(tsv[4], ['中國信託', '中國信託2222', 'TWD', '2026/10/2', '（摘要是圖片，見原對帳單）', '', '4', '6', '', '不符', 'c.pdf']);
     const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await E.toXlsx([], [], D.balanceRows([{ name: 'a.pdf', bank, st }], {}), null, tx));
     const ws = wb.getWorksheet(E.TX_SHEET);
     assert.deepStrictEqual([ws.getRow(2).getCell(4).value.toISOString().slice(0, 10), ws.getRow(2).getCell(6).value, ws.getRow(3).getCell(7).value], ['2026-10-05', 500, 250]);

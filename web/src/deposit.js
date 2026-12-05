@@ -55,7 +55,7 @@
   /** The digits shown at the end of a (masked) account number: after the last '*', else the last four. */
   D.tail = (no) => {
     const s = String(no || "").replace(/\s+/g, "");
-    const m = /(\d+)$/.exec(s);
+    const m = /(\d+)\**$/.exec(s); // 中信 masks the very last character too: 12345**6789*
     if (!m) return "";
     return /\*/.test(s) ? m[1] : m[1].slice(-4);
   };
