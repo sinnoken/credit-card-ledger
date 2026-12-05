@@ -53,6 +53,7 @@ const extra = (st) => {
   if (process.argv.includes('--update')) {
     const bad = Object.entries(got).filter(([, v]) => !v || !v.ok).map(([f]) => f);
     if (bad.length) { console.log('  FAIL 有檔案認不出或核對不過，不寫入：' + bad.join('、')); process.exit(1); }
+    if (shapeBad.length) { shapeBad.forEach((m) => console.log(m)); console.log('  有規格沒列的欄位，不寫入'); process.exit(1); }
     fs.writeFileSync(OUT, JSON.stringify(got, null, 1) + '\n');
     console.log(`  wrote ${path.relative(path.join(__dirname, '..'), OUT)}（${files.length} 份）`);
     return;
