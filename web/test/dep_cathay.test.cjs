@@ -86,6 +86,13 @@ t('the 台幣存款 total must equal the TWD accounts; a gap is a warning', () =
   assert.match(P().parse(read([page(1, COVER), page(2, off), page(3, TX)])).warn, /台幣存款/);
 });
 
+t('交易明細 of an account 持有明細 does not list as TWD (e.g. a 外幣 section): a warning, never rows dropped in silence', () => {
+  const fx = TX.slice(0, -1).concat([[110, [[41, 86, '外幣活期存款'], [458, 554, '帳號 123456****05']]], [115, [[38, 79, '2026/11/09'], [88, 119, '匯入'], [229, 246, 'USD'], [426, 446, '10.00'], [536, 555, '10.00']]], TX[TX.length - 1]]);
+  const st = P().parse(read([page(1, COVER), page(2, HOLD), page(3, fx)]));
+  assert.match(st.warn, /123456\*\*\*\*05/);
+  assert.strictEqual(st.accounts[0].rows.length, 3);                                 // the TWD rows are still read
+});
+
 t('detect: finds the 綜合月對帳單 and not a 國泰世華 credit-card bill', () => {
   assert.strictEqual(D.detect(full()).id, 'cathay');
   assert.strictEqual(D.detect({ text: nz('國泰世華銀行 信用卡帳單 本期應繳總額') }), null);

@@ -52,7 +52,12 @@
         accts.push(a);
       } else if (sec === "tx") {
         const head = /帳號(\d[\d*]+\d)$/.exec(t);
-        if (head) { cur = accts.find((a) => a.no === head[1] && a.ccy === D.TWD) || null; continue; }
+        if (head) {
+          cur = accts.find((a) => a.no === head[1] && a.ccy === D.TWD) || null;
+          // only TWD rows are read so far (no foreign sample): say so rather than drop them unseen
+          if (!cur) warn.push(`交易明細的帳號 ${head[1]} 對不到持有明細的台幣帳戶，這段明細沒有讀`);
+          continue;
+        }
         if (c.includes("提出") && c.includes("存入") && c.includes("餘額")) { // column edges: between the headers
           const x = (w) => L.segs[c.indexOf(w)];
           cols = { outIn: (x("提出").x1 + x("存入").x0) / 2, inBal: (x("存入").x1 + x("餘額").x0) / 2 };
