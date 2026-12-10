@@ -44,12 +44,13 @@
       if (rest.some((x) => /月底餘額/.test(nows(x.t)))) { if (bal) a.opening = U.toNum(bal.t); continue; }
       if (rest.some((x) => /本月無交易明細/.test(nows(x.t)))) { if (bal) a.balance = U.toNum(bal.t); continue; }
       const date = (rest.find((x) => x.x0 >= 105 && x.x0 < 155 && rocCompact(x.t)) || {}).t;
-      if (!date || !bal) continue;
+      if (!date) continue; // a row may print no balance (次日帳 *, e.g. an incoming 轉帳): the next row's balance still checks it
       const out = rest.find((x) => inCol(x, COL_OUT) && U.isNum(x.t)), inn = rest.find((x) => inCol(x, COL_IN) && U.isNum(x.t));
       if (!out === !inn) throw new Error("兆豐明細無法判斷支出或存入（可能改版）：" + L.text);
       const desc = cjk(rest.filter((x) => x.x0 >= 205 && x.x0 < 262).map((x) => x.t).join(" "));
-      const note = rest.filter((x) => x.x0 >= 415 && x.x0 < 545).map((x) => x.t).join(" ").replace(/\d{7}(\(\d\d:\d\d:\d\d\))?/g, "").replace(/\s+/g, " ").trim();
-      const r = { date: rocCompact(date), desc, amount: out ? -U.toNum(out.t) : U.toNum(inn.t), balance: U.toNum(bal.t) };
+      // 交易時間 (1151001 or 1151001(07:35:53)) may share a segment with the 備註: drop it as a whole word, never out of an account number
+      const note = rest.filter((x) => x.x0 >= 415 && x.x0 < 545).map((x) => x.t).join(" ").replace(/(^|\s)\d{7}(\(\d\d:\d\d:\d\d\))?(?=\s|$)/g, " ").replace(/\s+/g, " ").trim();
+      const r = { date: rocCompact(date), desc, amount: out ? -U.toNum(out.t) : U.toNum(inn.t), balance: bal ? U.toNum(bal.t) : null };
       if (note) r.note = note;
       a.rows.push(r);
     }

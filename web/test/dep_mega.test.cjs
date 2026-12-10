@@ -43,6 +43,20 @@ function build() {
 (async () => {
   console.log('dep_mega.test');
 
+  await t('a row without a balance (次日帳 *, e.g. an incoming 轉帳) is still a row; its 備註 keeps the sender account whole', () => {
+    const r = build();
+    const extra = line(431, [['新台幣', 17, 41], [TWDNO, 57, 101], ['1151015', 115, 142], ['*', 176, 180], ['轉', 216, 224], ['帳', 232, 240], ['250.00', 314, 341], ['012-0000123456789012 1151015(10:20:30)', 454, 593]]);
+    // the next row's balance includes it: 700 + 250 + 500 = 1,450
+    r.pages[0].items = r.pages[0].items.map((i) => (i.s === '1,200.00' && i.y === 438 ? { ...i, s: '1,450.00' } : i)).concat(extra);
+    r.pages[0].items = r.pages[0].items.map((i) => (i.s === '1,200.00' && i.y === 309 ? { ...i, s: '1,450.00' } : i));
+    const st = mega.parse(r), a = st.accounts[0];
+    assert.deepStrictEqual(a.rows.map((x) => [x.date, x.desc, x.amount, x.balance, x.note]), [
+      ['2026-10-01', '購物', -300, 700, '兆豐銀行'],
+      ['2026-10-15', '轉帳', 250, null, '012-0000123456789012'],
+      ['2026-10-21', '利息', 500, 1450, undefined]]);
+    assert.ok(D.reconcile(st).ok, JSON.stringify(D.reconcile(st)));
+  });
+
   await t('parse: two accounts, ROC dates, 支出 negative / 存入 positive, spaced 摘要 joined, opening from 月底餘額', () => {
     const st = mega.parse(build());
     assert.strictEqual(st.bank, 'mega');
