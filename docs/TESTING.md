@@ -6,6 +6,7 @@
 node test/banks.test.cjs        # 7 家銀行解析
 node test/banks_edge.test.cjs   # 合作金庫補 0、缺結帳日、繳款截止日等邊界情況（合成資料）
 node test/bank_cathay.test.cjs  # 國泰世華信用卡（沒有 Python 版，合成版面）
+node test/card_<銀行>.test.cjs  # 各家信用卡的主要讀法（bot ctbc first fubon mega tcb tsb，合成版面；合庫的補 0 仍由 banks_edge 測）
 node test/card_golden.test.cjs  # 信用卡黃金範本（私有資料）
 node test/logic.test.cjs        # 分類、核對、設定匯入匯出、xlsx／TSV
 node test/payslip.test.cjs      # 薪資單 .eml／貼上內文 → 收入、固定與轉帳

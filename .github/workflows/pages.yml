@@ -51,6 +51,13 @@ jobs:
           node test/banks.test.cjs
           node test/banks_edge.test.cjs
           node test/bank_cathay.test.cjs
+          node test/card_bot.test.cjs
+          node test/card_ctbc.test.cjs
+          node test/card_first.test.cjs
+          node test/card_fubon.test.cjs
+          node test/card_mega.test.cjs
+          node test/card_tcb.test.cjs
+          node test/card_tsb.test.cjs
           node test/logic.test.cjs
           node test/payslip.test.cjs
           node test/deposit.test.cjs
