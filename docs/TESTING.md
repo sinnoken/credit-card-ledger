@@ -6,6 +6,7 @@
 node test/banks.test.cjs        # 7 家銀行解析
 node test/banks_edge.test.cjs   # 合作金庫補 0、缺結帳日、繳款截止日等邊界情況（合成資料）
 node test/bank_cathay.test.cjs  # 國泰世華信用卡（沒有 Python 版，合成版面）
+node test/card_golden.test.cjs  # 信用卡黃金範本（私有資料）
 node test/logic.test.cjs        # 分類、核對、設定匯入匯出、xlsx／TSV
 node test/payslip.test.cjs      # 薪資單 .eml／貼上內文 → 收入、固定與轉帳
 node test/deposit.test.cjs      # 銀行存款對帳單：逐戶核對、轉成轉帳列、帳戶餘額彙整（合成資料）
@@ -29,6 +30,7 @@ CI（`.github/workflows/pages.yml`）只跑合成資料的測試（`banks`、`ba
 | `payslip` | 合成的代碼式、HTML、一般格式薪資單與 MIME 解碼；合成活頁簿的「轉帳」學習；真實 `.eml` 核對不出警告，搭配 `帳本.xlsx` 時分類與工作表正確 |
 | `deposit` | 合成帳戶：月初＋存入−支出＝月底與逐筆餘額、只有餘額的帳戶不核對、轉成轉帳列與帳戶餘額、匯出欄位 |
 | `dep_<銀行>` | 各家存款對帳單解析器的合成版面 |
+| `card_golden` | 信用卡黃金範本：`pdf/` 的每份帳單重新解析，偵測到的銀行、結帳日、上期、本期、繳款截止日、警告與每一列（OCR 銀行只記哪幾列要 OCR）都和 `expected_card.json` 一致，而且核對通過；輸出只能有 SPEC 的 `Statement0` 列出的欄位；不依賴 Python 版 |
 | `dep_golden` | 黃金範本：`dep/` 的每份真實對帳單重新解析，偵測到的銀行、期末、警告、每個帳戶與每筆明細都和 `expected_dep.json` 一致，而且核對通過；輸出只能有 SPEC 的 `Statement`／`Account` 列出的欄位；不一致時只指出哪一份、哪個帳戶第幾筆的哪個欄位，不印出金額與帳號 |
 | `ocr` | 中信、合庫的說明欄辨識後，與 Python 版相同或相似度 ≥ 0.8 |
 | `e2e` | 放入所有 PDF，筆數與 `expected.json` 相同、每份帳單核對通過、能匯出 xlsx（模擬 `downloads`） |
@@ -40,7 +42,8 @@ CI（`.github/workflows/pages.yml`）只跑合成資料的測試（`banks`、`ba
 
 | 檔案 | 內容 |
 | --- | --- |
-| `pdf/*.pdf` | 解密後的信用卡帳單，每家銀行一份（BOT、CTBC、FIRST、FUBON、MEGA、TCB、TSB） |
+| `pdf/*.pdf` | 解密後的信用卡帳單，每家銀行一份（BOT、CATHAY、CTBC、FIRST、FUBON、MEGA、TCB、TSB）；`banks`、`logic`、`e2e` 只讀 `expected.json` 列出的那 7 份 |
+| `expected_card.json` | `pdf/` 驗證過的解析結果；`node test/card_golden.test.cjs --update` 產生（每份都要認得出銀行、核對通過才會寫入），繳款截止日與 `expected_due.json` 一致 |
 | `expected.json` | Python 版的參考結果（每份檔案的原始列與最終輸出）；用 `bash scripts/py.sh scripts/make_expected.py [convert.py 路徑]` 產生，JS 版必須逐筆一致 |
 | `分類參考.xlsx` | 你的活頁簿（「固定」「浮動」「工作表1」），用來學「摘要 → 類型」 |
 | `personal-settings.json` | 在網頁「設定 → 匯出設定 JSON」存下的個人設定，比對 `expected.json` 前先匯入（選用） |
