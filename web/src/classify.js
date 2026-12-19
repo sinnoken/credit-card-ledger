@@ -178,6 +178,7 @@
     const total = round2((st.rows || []).reduce((a, x) => a + (Number(x.amount) || 0), 0));
     const have = st.cur != null && st.prev != null && Number.isFinite(st.cur) && Number.isFinite(st.prev);
     const expect = have ? round2(st.cur - st.prev) : null;
-    return { total, expect, ok: expect != null && Math.abs(total - expect) < 0.01 };
+    // half a cent: amounts have at most two decimals, and the float error of a subtraction must not let a cent off pass
+    return { total, expect, ok: expect != null && Math.abs(total - expect) < 0.005 };
   };
 })(globalThis);

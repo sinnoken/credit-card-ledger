@@ -242,6 +242,10 @@ const toAB = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
     assert.deepStrictEqual(C.fixOcr('好好付二星光商城', su), { desc: '好好付＿星光商城', matched: true });
     assert.deepStrictEqual(C.fixOcr('x', { learned: {} }), { desc: 'x', matched: false });
     assert.strictEqual(CC.reconcile({ rows: [{ amount: 1 }], prev: null, cur: 1 }).ok, false);
+    // one cent off is a mismatch, whatever the float error of the subtraction
+    for (const [prev, cur] of [[100, 200.01], [1000.1, 2000.11], [10.2, 20.21]])
+      assert.strictEqual(CC.reconcile({ rows: [{ amount: cur - prev - 0.01 }].map((r) => ({ amount: Math.round(r.amount * 100) / 100 })), prev, cur }).ok, false, `${prev} → ${cur}`);
+    assert.strictEqual(CC.reconcile({ rows: [{ amount: 1000.01 }], prev: 1000.1, cur: 2000.11 }).ok, true);
   });
 
   // ---------------- settings JSON ----------------
