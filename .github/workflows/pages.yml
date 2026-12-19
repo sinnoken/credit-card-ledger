@@ -50,6 +50,7 @@ jobs:
         run: |
           node test/banks.test.cjs
           node test/banks_edge.test.cjs
+          node test/bank_cathay.test.cjs
           node test/logic.test.cjs
           node test/payslip.test.cjs
           node test/deposit.test.cjs

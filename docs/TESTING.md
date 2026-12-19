@@ -5,6 +5,7 @@
 ```bash
 node test/banks.test.cjs        # 7 家銀行解析
 node test/banks_edge.test.cjs   # 合作金庫補 0、缺結帳日、繳款截止日等邊界情況（合成資料）
+node test/bank_cathay.test.cjs  # 國泰世華信用卡（沒有 Python 版，合成版面）
 node test/logic.test.cjs        # 分類、核對、設定匯入匯出、xlsx／TSV
 node test/payslip.test.cjs      # 薪資單 .eml／貼上內文 → 收入、固定與轉帳
 node test/deposit.test.cjs      # 銀行存款對帳單：逐戶核對、轉成轉帳列、帳戶餘額彙整（合成資料）

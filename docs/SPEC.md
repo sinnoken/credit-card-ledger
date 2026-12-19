@@ -63,7 +63,8 @@ Row0 = { date:iso|null, post:iso|null, desc:string, amount:number, last4:string,
 ```
 ids/names/cards (neutral default card names; users rename cards in 設定 or their settings JSON):
 fubon 台北富邦 台北富邦信用卡 · ctbc 中國信託 中國信託信用卡 · mega 兆豐 兆豐信用卡 · tsb 台新 台新信用卡 ·
-first 第一銀行 第一銀行信用卡 · tcb 合作金庫 合庫信用卡 · bot 臺灣銀行 臺銀信用卡.
+first 第一銀行 第一銀行信用卡 · tcb 合作金庫 合庫信用卡 · bot 臺灣銀行 臺銀信用卡 · cathay 國泰世華 國泰世華信用卡
+(cathay has no Python counterpart; keys `國泰世華信用卡費`,`小樹點(信用卡)`).
 Python detection keys: tcb `tcb-bank.com.tw`,`2227-3131` · ctbc `ctbc.tw`,`2745-8080` · bot `ecard.bot.com.tw`,`2182-1901` ·
 tsb `taishinbank.com.tw`,`2655-3355` · first `firstbank.com.tw`,`2173-2999` · fubon `fubon.com`,`8751-1313` ·
 mega `megabank.com.tw`,`(02)89820000`,`8982-0000`. pdf.js text differs from pdfplumber — verify against fixtures;

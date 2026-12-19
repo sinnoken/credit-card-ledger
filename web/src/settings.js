@@ -42,6 +42,7 @@
       first: { name: "第一銀行信用卡", defaultType: "日用其他" },
       tcb: { name: "合庫信用卡", defaultType: "日用其他" },
       bot: { name: "臺銀信用卡", defaultType: "日用其他" },
+      cathay: { name: "國泰世華信用卡", defaultType: "日用其他" },
     },
     cardByLast4: {},
     // bank deposit accounts: '<bankId>:<account no. as printed>' → 帳戶名稱 used on the 轉帳 sheet (default '<銀行><尾碼>')

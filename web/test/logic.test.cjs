@@ -51,7 +51,7 @@ const toAB = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
     assert.strictEqual(s.cards.tcb.name, '合庫信用卡');
     assert.strictEqual(s.cards.mega.name, '兆豐信用卡');
     assert.strictEqual(s.cards.ctbc.name, '中國信託信用卡');
-    assert.strictEqual(Object.keys(s.cards).length, 7);
+    assert.strictEqual(Object.keys(s.cards).length, 8);
     for (const [id, c] of Object.entries(s.cards)) {
       assert.ok(/^\S+信用卡$/.test(c.name), id + ' neutral card name');
       assert.strictEqual(c.defaultType, '日用其他', id + ' neutral defaultType');

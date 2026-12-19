@@ -18,7 +18,7 @@
   // 繳費: one row per statement that has something to pay, laid out like the user's own ledger sheet
   E.PAY_HEAD = ["信用卡名稱", "日期", "摘要", "繳款方式", "還款金額"];
   E.PAY_WIDTHS = [20, 11, 8, 20, 10];
-  E.PAY_BANK = { fubon: "台北富邦銀行", ctbc: "中國信託商業銀行", mega: "兆豐銀行", tsb: "台新銀行", first: "第一銀行", tcb: "合庫銀行", bot: "臺灣銀行" };
+  E.PAY_BANK = { fubon: "台北富邦銀行", ctbc: "中國信託商業銀行", mega: "兆豐銀行", tsb: "台新銀行", first: "第一銀行", tcb: "合庫銀行", bot: "臺灣銀行", cathay: "國泰世華銀行" };
   // payslip earnings, laid out like the user's 收入 sheet; deductions go to 固定/浮動 as expenses
   E.INCOME_SHEET = "收入";
   E.INCOME_HEAD = ["日期", "收入類型", "摘要", "收入形式", "金額"];
@@ -52,7 +52,7 @@
   E.FILL_BAD = "F8CBAD";
   E.MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
-  const BANK_NAMES = { fubon: "台北富邦", ctbc: "中國信託", mega: "兆豐", tsb: "台新", first: "第一銀行", tcb: "合作金庫", bot: "臺灣銀行" };
+  const BANK_NAMES = { fubon: "台北富邦", ctbc: "中國信託", mega: "兆豐", tsb: "台新", first: "第一銀行", tcb: "合作金庫", bot: "臺灣銀行", cathay: "國泰世華" };
   const bankName = (id) => {
     const b = CC.banks && Array.isArray(CC.banks.list) && CC.banks.list.find((x) => x.id === id);
     return (b && b.name) || BANK_NAMES[id] || id || "";
