@@ -7,10 +7,10 @@ const DIST = path.resolve(process.env.E2E_DIST || path.join(__dirname, '../dist'
 const FIX = path.join(__dirname, 'fixtures');
 const OUT = path.join(__dirname, 'out');
 // The whole flow runs on the private statements (gitignored); a public checkout skips it.
-require('./private.cjs').skipUnless(['pdf', 'expected.json', '分類參考.xlsx'], 'e2e.test');
+require('./private.cjs').skipUnless(['pdf', 'expected_card.json', '分類參考.xlsx'], 'e2e.test');
 const PERSONAL = path.join(FIX, 'personal-settings.json');
-const OUTS = Object.values(JSON.parse(fs.readFileSync(path.join(FIX, 'expected.json'), 'utf8'))).flatMap((v) => v.output);
-const N_ALL = OUTS.length, N_FIX = OUTS.filter((o) => o.sheet === '固定').length, N_FLOAT = N_ALL - N_FIX;
+// rows each statement reads, from the verified card golden set (not from the app under test)
+const GOLDEN_ROWS = Object.fromEntries(Object.entries(JSON.parse(fs.readFileSync(path.join(FIX, 'expected_card.json'), 'utf8'))).map(([f, v]) => [f, v.rows.length]));
 let pass = 0, fail = 0;
 // Path-based setInputFiles silently fails for these (mode 600, CJK names), so send buffers.
 const payload = (f, mimeType) => ({ name: path.basename(f), mimeType, buffer: fs.readFileSync(f) });
@@ -215,7 +215,7 @@ async function recovery(page, url) {
     ok(/已學會 \d+/.test(await page.textContent('#learned-count')), 'learned count shown');
     await page.click('#set-close');
 
-    // drop all 7 PDFs
+    // drop every statement of the card golden set
     const pdfs = fs.readdirSync(path.join(FIX, 'pdf')).filter((f) => f.endsWith('.pdf')).map((f) => path.join(FIX, 'pdf', f));
     await page.setInputFiles('#file-input', pdfs.map((f) => payload(f, 'application/pdf')));
     await page.waitForFunction((n) => {
@@ -227,9 +227,22 @@ async function recovery(page, url) {
     console.log('  ..', st.join(' '));
     ok(st.length === pdfs.length && st.every((s) => s.endsWith(':通過')), `${pdfs.length} statements 通過`);
     const n = async (s) => +(await page.textContent(s));
-    ok(await n('#count-total') === N_ALL, `total rows ${N_ALL} (got ` + await n('#count-total') + ')');
-    ok(await n('#count-fixed') === N_FIX, `固定 ${N_FIX} (got ` + await n('#count-fixed') + ')');
-    ok(await n('#count-float') === N_FLOAT, `浮動 ${N_FLOAT} (got ` + await n('#count-float') + ')');
+    // every statement reads the rows the golden set holds; the review table gets each of them once, payments left out
+    const got = await page.evaluate(() => {
+      const S = CC.app.state, isPay = (r) => CC.classify.isPayment(r.desc, r.amount);
+      return {
+        read: Object.fromEntries(S.files.map((f) => [f.name, f.st.rows.length])),
+        want: S.files.reduce((t, f) => t + f.st.rows.filter((r) => !isPay(r)).length, 0),
+        rows: S.rows.length, ids: new Set(S.rows.map((r) => r.id)).size,
+        fixed: S.rows.filter((r) => r.sheet === '固定').length, float: S.rows.filter((r) => r.sheet === '浮動').length,
+      };
+    });
+    ok(JSON.stringify(got.read) === JSON.stringify(Object.fromEntries(Object.keys(got.read).map((f) => [f, GOLDEN_ROWS[f]]))),
+      'each statement reads the rows of expected_card.json');
+    ok(got.rows === got.want && got.ids === got.rows, `review rows ${got.rows} = statement rows less payments ${got.want}, no duplicates`);
+    const N_ALL = await n('#count-total'), N_FIX = await n('#count-fixed'), N_FLOAT = await n('#count-float');
+    ok(N_ALL === got.rows && N_FIX === got.fixed && N_FLOAT === got.float && N_FIX + N_FLOAT === N_ALL,
+      `counts on the page match the rows: total ${N_ALL} = 固定 ${N_FIX} + 浮動 ${N_FLOAT}`);
     const pendingBtn = await page.textContent('#filter-pending');
     const pending0 = +(await page.textContent('#filter-pending .ct'));
     console.log('  ..', 'filter:', pendingBtn);
@@ -241,12 +254,17 @@ async function recovery(page, url) {
 
     // keyboard: move down, edit type via T, pick a fixed type, then confirm the next row with Enter
     await page.focus('#review-wrap');
-    await page.evaluate(() => { window.__keepRows = [...document.querySelectorAll('#review-body tr.row')]; });
+    // the cursor starts on the first row of whichever statement finished first (it does not jump as later ones arrive):
+    // ArrowDown moves it one row down from there
+    await page.evaluate(() => {
+      window.__keepRows = [...document.querySelectorAll('#review-body tr.row')];
+      window.__from = window.__keepRows.findIndex((r) => r.classList.contains('cur'));
+    });
     await page.keyboard.press('ArrowDown');
     const moved = await page.evaluate(() => {
-      const now = [...document.querySelectorAll('#review-body tr.row')], c = document.querySelectorAll('#review-body tr.row.cur');
-      return now.length === window.__keepRows.length && now.every((x, i) => x === window.__keepRows[i]) &&
-        c.length === 1 && c[0] === now[1] && c[0].getAttribute('aria-selected') === 'true' && now[0].getAttribute('aria-selected') === 'false';
+      const now = [...document.querySelectorAll('#review-body tr.row')], c = document.querySelectorAll('#review-body tr.row.cur'), i = window.__from;
+      return i >= 0 && i + 1 < now.length && now.length === window.__keepRows.length && now.every((x, k) => x === window.__keepRows[k]) &&
+        c.length === 1 && c[0] === now[i + 1] && c[0].getAttribute('aria-selected') === 'true' && now[i].getAttribute('aria-selected') === 'false';
     });
     ok(moved, 'ArrowDown moves the cursor in place (no table re-render)');
     const curId = await page.getAttribute('#review-body tr.row.cur', 'data-id');
