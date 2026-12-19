@@ -9,10 +9,10 @@
   "use strict";
   const CC = (g.CC = g.CC || {});
   const U = CC.util, P = CC.pdf, D = CC.deposit;
-  const nows = (s) => U.nfkc(s).replace(/\s+/g, "");
-  const round2 = (n) => Math.round(n * 100) / 100;
+  const nows = U.nows;
+  const round2 = CC.util.round2;
   const ACCT_RE = /^\d[\d*]{5,}\d$/;
-  const AMT_RE = /^-?[\d,]+(\.\d+)?$/;
+  const AMT_RE = U.AMT_RE;
   const MD_RE = /^\d{2}\/\d{2}$/;
   const money = (s) => U.toNum(String(s).replace(/^NT\$/i, ""));
   const after = (t, label) => { const m = new RegExp(label + "[:：](?:NT\\$)?(-?[\\d,]+(?:\\.\\d+)?)").exec(t); return m ? money(m[1]) : null; };

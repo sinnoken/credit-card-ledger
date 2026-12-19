@@ -8,8 +8,8 @@
   "use strict";
   const CC = (g.CC = g.CC || {});
   const U = CC.util, P = CC.pdf, D = CC.deposit;
-  const round2 = (n) => Math.round(n * 100) / 100;
-  const nows = (s) => U.nfkc(s).replace(/\s+/g, "");
+  const round2 = CC.util.round2;
+  const nows = U.nows;
   const ACCT = /^\d{4,}\*+\d{3,4}$/;
   const OUT_MAX = 347;          // 金額右緣小於此值＝支出欄，否則存入欄
   const BAL = [395, 458];       // 帳戶餘額欄的左緣範圍；備註從 ~450 起

@@ -5,8 +5,8 @@
   "use strict";
   const CC = (g.CC = g.CC || {});
   const U = CC.util, P = CC.pdf;
-  const nows = (s) => U.nfkc(s).replace(/\s+/g, "");
-  const round2 = (n) => Math.round(n * 100) / 100;
+  const nows = U.nows;
+  const round2 = CC.util.round2;
   const ACCT = "(\\d[\\d*]{5,}\\d)";
   const DATE = "(\\d{4})/(\\d{2})/(\\d{2})";
   const ymd = (y, m, d) => U.iso(+y, +m, +d);

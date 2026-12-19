@@ -6,9 +6,9 @@
   "use strict";
   const CC = (g.CC = g.CC || {});
   const U = CC.util, P = CC.pdf;
-  const nows = (s) => U.nfkc(s).replace(/\s+/g, "");
+  const nows = U.nows;
   const ACCT_RE = /^\d{2,}(-[\d*]+)+$/;
-  const AMT_RE = /^-?[\d,]+(\.\d+)?$/;
+  const AMT_RE = U.AMT_RE;
   const CCY = { NTD: "TWD" }; // 第一銀行 prints NTD for the New Taiwan dollar
 
   function parseFirst(read) {

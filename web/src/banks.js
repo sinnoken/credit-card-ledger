@@ -15,7 +15,7 @@
   const U = CC.util, P = CC.pdf;
 
   /* ------------------------------ helpers ------------------------------ */
-  const nows = (s) => U.nfkc(s).replace(/\s+/g, ""); // label matching: pdf.js often spaces out CJK labels
+  const nows = U.nows; // label matching: pdf.js often spaces out CJK labels
   const pageLines = (pg, opts) => P.lines(pg.items, opts);
   const segsIn = P.segsIn;
   const firstRoc = (segs) => { for (const s of segs) { const d = U.roc(s.t); if (d) return d; } return null; };

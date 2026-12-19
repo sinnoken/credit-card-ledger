@@ -11,7 +11,7 @@
   const CC = (g.CC = g.CC || {});
   const U = CC.util;
 
-  const nows = (s) => U.nfkc(s).replace(/\s+/g, "");
+  const nows = U.nows;
   const DATE_RE = /^(\d{4})\/(\d{2})\/(\d{2})$/;
   const D8_RE = /^(\d{4})(\d{2})(\d{2})$/;
   const AMT_RE = /^-?[\d,]+\.\d+$/;

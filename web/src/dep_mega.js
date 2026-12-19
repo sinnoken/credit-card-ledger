@@ -6,7 +6,7 @@
   "use strict";
   const CC = (g.CC = g.CC || {});
   const U = CC.util, P = CC.pdf, D = CC.deposit;
-  const nows = (s) => U.nfkc(s).replace(/\s+/g, "");
+  const nows = U.nows;
   // 摘要的中文常被拆成單字加空白（"利 息"）：只收掉中文字之間的空白
   const cjk = (s) => String(s || "").replace(/(?<=[\u3400-\u9fff])\s+(?=[\u3400-\u9fff])/g, "").trim();
   const CCY = { 新台幣: "TWD", 新臺幣: "TWD", 美金: "USD", 美元: "USD", 日圓: "JPY", 日幣: "JPY", 歐元: "EUR", 港幣: "HKD", 人民幣: "CNY", 澳幣: "AUD", 英鎊: "GBP", 新加坡幣: "SGD", 加拿大幣: "CAD", 瑞士法郎: "CHF", 紐西蘭幣: "NZD", 南非幣: "ZAR" };

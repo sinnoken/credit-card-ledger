@@ -242,6 +242,10 @@ const toAB = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
     assert.deepStrictEqual(C.fixOcr('好好付二星光商城', su), { desc: '好好付＿星光商城', matched: true });
     assert.deepStrictEqual(C.fixOcr('x', { learned: {} }), { desc: 'x', matched: false });
     assert.strictEqual(CC.reconcile({ rows: [{ amount: 1 }], prev: null, cur: 1 }).ok, false);
+    // shared helpers in core.js (used by the card and deposit parsers)
+    assert.strictEqual(CC.util.nows(' 繳 款\u3000截止日 '), '繳款截止日');
+    assert.deepStrictEqual([CC.util.round2(0.1 + 0.2), CC.util.round2(2.675), CC.util.round2(-0.004)], [0.3, 2.68, -0]);
+    assert.deepStrictEqual(['1,234', '-56.70', '12.3.4', '1,234元', ''].map((s) => CC.util.AMT_RE.test(s)), [true, true, false, false, false]);
     // one cent off is a mismatch, whatever the float error of the subtraction
     for (const [prev, cur] of [[100, 200.01], [1000.1, 2000.11], [10.2, 20.21]])
       assert.strictEqual(CC.reconcile({ rows: [{ amount: cur - prev - 0.01 }].map((r) => ({ amount: Math.round(r.amount * 100) / 100 })), prev, cur }).ok, false, `${prev} → ${cur}`);

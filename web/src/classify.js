@@ -171,7 +171,7 @@
     return out;
   };
 
-  const round2 = (x) => Math.round(x * 100) / 100;
+  const round2 = CC.util.round2;
 
   /** 明細合計(含繳款) vs 本期-上期. */
   CC.reconcile = (st) => {

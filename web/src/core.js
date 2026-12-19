@@ -11,6 +11,12 @@
   U.nfkc = (s) => String(s == null ? "" : s).normalize("NFKC");
   /** Comparison key: NFKC (full-width -> half-width), no whitespace, upper case. */
   U.norm = (s) => U.nfkc(s).replace(/\s+/g, "").toUpperCase();
+  /** Label matching: NFKC without whitespace (pdf.js often spaces out CJK labels). */
+  U.nows = (s) => U.nfkc(s).replace(/\s+/g, "");
+  /** Round to cents. */
+  U.round2 = (n) => Math.round(n * 100) / 100;
+  /** An amount as printed in a statement cell: optional minus, thousands commas, optional decimals. */
+  U.AMT_RE = /^-?[\d,]+(\.\d+)?$/;
 
   U.NUM_RE = /^[+-]?\$?[\d,]+(\.\d+)?元?$/;
   U.ROC_RE = /^(\d{3})[\/?](\d{2})[\/?](\d{2})$/;

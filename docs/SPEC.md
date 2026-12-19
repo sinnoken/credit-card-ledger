@@ -42,7 +42,7 @@ Dates are ISO strings `'YYYY-MM-DD'`. Amounts are numbers (TWD). User-facing str
 - localStorage may throw → wrap in try/catch.
 
 ## core.js
-- `CC.util`: `nfkc, norm, isNum, toNum, roc('115/03/14'|'115?03?14')→iso|null, mdDate('09/29', closingIso)→iso|null, iso(y,m,d)`
+- `CC.util`: `nfkc, norm, nows (NFKC, no whitespace: label matching), round2 (to cents), AMT_RE (a printed amount: -?1,234[.56]), isNum, toNum, roc('115/03/14'|'115?03?14')→iso|null, mdDate('09/29', closingIso)→iso|null, iso(y,m,d)`
 - `CC.pdf.open(arrayBuffer, passwords[])` → `{doc, password}`; rejects Error `.code='password'`.
 - `CC.pdf.read(doc)` → `{swapped, text, pages:[{num,width,height,page,items:[{s,x,x1,w,y,h}]}]}`
   (PDF points, origin top-left, y = vertical centre; `text` = NFKC lower-case of everything, for detection;

@@ -10,7 +10,7 @@
   "use strict";
   const CC = (g.CC = g.CC || {});
   const D = (CC.deposit = {});
-  const round2 = (n) => Math.round(n * 100) / 100;
+  const round2 = CC.util.round2;
   const num = (v) => typeof v === "number" && Number.isFinite(v);
   const nows = (s) => String(s || "").replace(/\s+/g, "").toLowerCase();
 
