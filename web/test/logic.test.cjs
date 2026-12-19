@@ -92,14 +92,15 @@ const toAB = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
   sx.dateMode = '帳單日'; // the Python reference writes the closing date
   if (HAVE_WB) await t('importWorkbook learns from 分類參考.xlsx', async () => {
     wbRes = await S.importWorkbook(toAB(fs.readFileSync(path.join(FIX, '分類參考.xlsx'))));
-    assert.strictEqual(wbRes.count, 47); // Python load_history: 47 keys, 0 conflicts
-    assert.strictEqual(wbRes.conflicts, 0);
+    // the counts of Python load_history on the workbook expected.json was made with (47 keys, 0 conflicts): only that pair
+    if (HAVE_EXP) { assert.strictEqual(wbRes.count, 47); assert.strictEqual(wbRes.conflicts, 0); }
+    assert.ok(wbRes.count > 0, 'learns something from the workbook');
     assert.strictEqual(wbRes.count, Object.keys(wbRes.learned).length);
     assert.strictEqual(wbRes.conflicts, Object.values(wbRes.learned).filter((v) => v.conflict).length);
     S.applyWorkbook(sx, wbRes);
     for (const [k, v] of Object.entries(wbRes.learned)) {
       assert.strictEqual(k, CC.util.norm(v.desc), 'learned key is norm(desc)');
-      assert.deepStrictEqual(sx.learned[k], { desc: v.desc, type: v.type, src: 'workbook' });
+      assert.deepStrictEqual(sx.learned[k], { desc: v.desc, type: v.type, ...(v.conflict ? { conflict: true } : {}), src: 'workbook' });
     }
     console.log(`       (${wbRes.count} 摘要, ${wbRes.conflicts} conflicts)`);
   });
