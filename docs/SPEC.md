@@ -7,7 +7,7 @@ All processing in the browser; PDFs and passwords never leave the tab.
 ## Layout
 ```
 src/core.js        — CC.util, CC.pdf
-src/banks.js       — CC.banks
+src/banks.js       — CC.banks (shared helpers in CC.banks.kit, finish, register, detect); src/card_<bank>.js register the card parsers
 src/ocr.js         — CC.ocr
 src/settings.js    — CC.settings
 src/classify.js    — CC.classify, CC.reconcile
@@ -52,8 +52,9 @@ Dates are ISO strings `'YYYY-MM-DD'`. Amounts are numbers (TWD). User-facing str
 - `CC.pdf.lines(items, {ytol=2.5, gap=5, filter})` → `[{y, segs:[{t,x0,x1}], text}]`; `CC.pdf.segsIn(line, x0, x1)`.
 - Inspect any fixture: `node test/dump_lines.cjs FIRST.pdf 2`.
 
-## banks.js
+## banks.js + card_<bank>.js
 ```
+CC.banks.register({ id, name, card, keys, ocr, parse, bonus? })   // by each card_<bank>.js; build.py ORDER is the load order (test/node_env reads it)
 CC.banks.list: [{ id, name, card, keys:[...unique strings...], ocr:bool, parse(read) → Statement0 }]
 CC.banks.detect(read) → bank | null     // score = number of keys found in read.text; unique max wins; tie/0 → null
 Statement0 = { closing:iso, prev:number, cur:number, rows: Row0[], warn?:string, due?:iso }

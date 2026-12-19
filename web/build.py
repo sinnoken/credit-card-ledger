@@ -5,7 +5,7 @@ dist/test.html   -> same page with doctype+charset for local Playwright tests
 """
 import os, shutil
 H = os.path.dirname(os.path.abspath(__file__))
-ORDER = ["core.js", "banks.js", "s2t.js", "ocr.js", "settings.js", "classify.js", "payslip.js", "export.js", "fold.js", "deposit.js", "dep_bot.js", "dep_ctbc.js", "dep_first.js", "dep_fubon.js", "dep_ktb.js", "dep_mega.js", "dep_tcb.js", "dep_tsb.js", "dep_nextbank.js", "dep_cathay.js"]
+ORDER = ["core.js", "banks.js", "card_tcb.js", "card_ctbc.js", "card_bot.js", "card_tsb.js", "card_first.js", "card_fubon.js", "card_mega.js", "card_cathay.js", "s2t.js", "ocr.js", "settings.js", "classify.js", "payslip.js", "export.js", "fold.js", "deposit.js", "dep_bot.js", "dep_ctbc.js", "dep_first.js", "dep_fubon.js", "dep_ktb.js", "dep_mega.js", "dep_tcb.js", "dep_tsb.js", "dep_nextbank.js", "dep_cathay.js"]
 # The UI controller, split by screen area: joined in this order inside one function, so the parts share one scope
 APP = ["app_state.js", "app_pipeline.js", "app_files.js", "app_review.js", "app_balances.js", "app_export.js", "app_settings.js", "app.js"]
 APP_HEAD = '(function (g) {\n  "use strict";\n  const CC = g.CC, U = CC.util, doc = g.document;\n  if (!doc) return;\n'
