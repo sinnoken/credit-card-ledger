@@ -11,7 +11,7 @@
 
 ## 線上使用（GitHub Pages）
 
-推到 GitHub 後，網頁會自動建置並發佈到 `https://<帳號>.github.io/<repo>/`（第一次要做一個設定，見下方「部署」）。打開網頁就能使用，不用安裝任何東西；第一次使用需要下載約 25 MB 的 OCR 模型，之後瀏覽器會快取。
+推到 GitHub 後，網頁會自動建置並發佈到 `https://<帳號>.github.io/<repo>/`（第一次要做一個設定，見 [docs/DEVELOP.md](docs/DEVELOP.md#部署)）。打開網頁就能使用，不用安裝任何東西；第一次使用需要下載約 25 MB 的 OCR 模型，之後瀏覽器會快取。
 
 ## 每月使用（3 步）
 
@@ -32,45 +32,13 @@
 
 沒有事要你做的步驟會自己收成一行（標題加摘要）：全部通過就收合「放入」、全部確認就收合「確認」、還沒有明細時「確認」與「匯出」先收著；有問題或還在處理時一律保持展開。每個步驟右側的「收合／展開」可以手動切換，收合後「放入」的標題列有「加入檔案」。
 
-## 自己架設或開發
+## 架設、部署與 Python 版
 
-需要 Node 18+、Python 3.10+。
-
-```bash
-cd web
-bash scripts/fetch_vendor.sh      # 下載 pdf.js、onnxruntime-web、ExcelJS 與 OCR 模型到 vendor/（不進版控）
-bash scripts/py.sh build.py        # 產生 dist/index.html 與要一起發佈的檔案
-```
-
-`scripts/py.sh` 會先試 `python3`、不行再用 `python`（Windows 沒有可用的 `python3`）。`build.py` 產生兩種版本：
-
-| 輸出 | 用途 |
-| --- | --- |
-| `dist/site/` | 一般靜態網站（GitHub Pages 或任何主機）：完整的 `index.html` 加上 `pdf.worker.min.js`、`ort-wasm-simd.wasm`、`rec.onnx.b64.txt`、`keys.txt` |
-| `dist/index.html` | 發佈成 claude.ai Artifact 用的頁面內容（不含 `<!doctype>`），本機測試開 `dist/test.html` |
-
-「存成 Excel」在一般網頁上直接用瀏覽器下載；在 claude.ai Artifact 裡則透過它的 `downloads` 功能。
-
-## 部署
-
-`.github/workflows/pages.yml` 會在每次推送到 `main` 時下載第三方檔案、建置、跑合成資料的測試，然後發佈 `web/dist/site` 到 GitHub Pages。第一次只要設定一次：
-
-1. repo 的 **Settings → Pages → Build and deployment → Source** 選 **GitHub Actions**
-2. 到 **Actions** 分頁，等「Deploy to GitHub Pages」跑完（約 2 分鐘），網址會顯示在該次執行的 deploy 步驟
-
-若是 Private repo，GitHub Pages 需要付費方案；免費帳號請把 repo 設為 Public。
+自己建置、部署到 GitHub Pages，以及最早的 Python 命令列版，見 [docs/DEVELOP.md](docs/DEVELOP.md)。
 
 ## 測試
 
 指令、各測試驗收項目與私人測試資料的放法見 [docs/TESTING.md](docs/TESTING.md)。真實帳單不會放進版控；沒有私人資料時相關測試顯示 `SKIP` 並以成功結束。
-
-## Python 版
-
-`python/` 是最早的命令列版本（Windows），與網頁版結果一致，也是網頁版的參考實作。差別是 Python 版不讀繳款截止日，「核對結果」少最後一欄，也沒有「繳費」表，不處理薪資單：
-
-- `decrypt_pdf.ps1`：用 qpdf 批次解密，執行時才輸入密碼，不會存檔
-- `convert.py`：轉換並輸出 Excel
-- 用法見 `python/使用說明.txt`
 
 ## 個人化
 
@@ -121,6 +89,7 @@ bash scripts/py.sh build.py        # 產生 dist/index.html 與要一起發佈�
 - [docs/BANKS.md](docs/BANKS.md)：各銀行帳單格式與解析要點
 - [docs/SPEC.md](docs/SPEC.md)：各模組的介面約定
 - [docs/TESTING.md](docs/TESTING.md)：測試與私人 fixtures
+- [docs/DEVELOP.md](docs/DEVELOP.md)：架設、部署與 Python 版
 
 完整索引見 [docs/README.md](docs/README.md)。
 

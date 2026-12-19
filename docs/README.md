@@ -4,11 +4,12 @@
 
 | 文件 | 負責的規格 |
 | --- | --- |
-| [../README.md](../README.md) | 使用者文件：功能、每月使用步驟、架設與部署、個人化、設定備份 |
+| [../README.md](../README.md) | 使用者文件：功能、每月使用步驟、個人化、設定備份 |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 架構、資料流、正確性設計、分類順序、隱私 |
 | [BANKS.md](BANKS.md) | 各銀行帳單格式、繳款截止日、合庫補 0、OCR |
 | [SPEC.md](SPEC.md) | 各模組的介面約定（函式簽名、資料結構、頁面執行環境） |
 | [LEDGER.md](LEDGER.md) | 記帳本 xlsm：工作表結構與貼上欄位、效能量測、rc1 的改動與驗證、重現方法（腳本在 `tools/ledger/`） |
+| [DEVELOP.md](DEVELOP.md) | 自己建置（vendor、build.py 的輸出）、部署到 GitHub Pages、Python 命令列版的概要 |
 | [TESTING.md](TESTING.md) | 測試指令、各測試驗收項目、私人 fixtures 與範本 |
 | [../python/使用說明.txt](../python/使用說明.txt) | Python 命令列版的用法 |
 | [../THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) | 第三方元件授權 |
