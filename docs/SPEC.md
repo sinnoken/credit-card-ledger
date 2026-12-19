@@ -15,7 +15,8 @@ src/payslip.js     — CC.payslip (payslip e-mails / pasted text; loads after cl
 src/export.js      — CC.exporter
 src/fold.js        — CC.fold (which step bodies fold away by themselves; pure)
 src/deposit.js     — CC.deposit (bank deposit statements per account); src/dep_<bank>.js register the bank parsers
-src/app.js         — UI controller
+src/app.js         — UI controller entry (bind, boot); src/app_*.js its parts by screen area: state, pipeline, files, review,
+                     balances, export, settings. build.py joins them in its APP order inside one function (one shared scope)
 src/template.html  — page markup (placeholders /*__CSS__*/ and /*__JS__*/)
 src/styles.css     — page styles
 build.py           — bash scripts/py.sh build.py -> dist/index.html (+ dist/test.html, support files)
@@ -178,7 +179,7 @@ CC.exporter.balanceTSV(rows) / bankSumTSV({rows, total}) / txTSV(txRows) / toXls
 ```
 A deposit file's check line carries kind 'deposit' (kept out of 繳費). Decryption and passwords are the credit-card flow: same chips, same per-file retry.
 
-## app.js / template.html / styles.css
+## app.js + app_*.js / template.html / styles.css
 UI per the design doc (tab "SPA 設計"): one page, three steps 放入 → 確認 → 匯出, settings drawer.
 Pipeline per file: open (passwords) → read → detect → parse → reconcile → process (non-OCR rows immediately);
 then for OCR banks: ensure model → recognize → cleanup → fixOcr → classify → update rows.

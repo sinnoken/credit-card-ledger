@@ -5,10 +5,15 @@ dist/test.html   -> same page with doctype+charset for local Playwright tests
 """
 import os, shutil
 H = os.path.dirname(os.path.abspath(__file__))
-ORDER = ["core.js", "banks.js", "s2t.js", "ocr.js", "settings.js", "classify.js", "payslip.js", "export.js", "fold.js", "deposit.js", "dep_bot.js", "dep_ctbc.js", "dep_first.js", "dep_fubon.js", "dep_ktb.js", "dep_mega.js", "dep_tcb.js", "dep_tsb.js", "dep_nextbank.js", "dep_cathay.js", "app.js"]
+ORDER = ["core.js", "banks.js", "s2t.js", "ocr.js", "settings.js", "classify.js", "payslip.js", "export.js", "fold.js", "deposit.js", "dep_bot.js", "dep_ctbc.js", "dep_first.js", "dep_fubon.js", "dep_ktb.js", "dep_mega.js", "dep_tcb.js", "dep_tsb.js", "dep_nextbank.js", "dep_cathay.js"]
+# The UI controller, split by screen area: joined in this order inside one function, so the parts share one scope
+APP = ["app_state.js", "app_pipeline.js", "app_files.js", "app_review.js", "app_balances.js", "app_export.js", "app_settings.js", "app.js"]
+APP_HEAD = '(function (g) {\n  "use strict";\n  const CC = g.CC, U = CC.util, doc = g.document;\n  if (!doc) return;\n'
+APP_TAIL = '})(typeof globalThis !== "undefined" ? globalThis : this);\n'
 tpl = open(os.path.join(H, "src/template.html"), encoding="utf-8").read()
 css = open(os.path.join(H, "src/styles.css"), encoding="utf-8").read()
-js = "\n".join(f"/* ===== {m} ===== */\n" + open(os.path.join(H, "src", m), encoding="utf-8").read() for m in ORDER)
+src = lambda m: f"/* ===== {m} ===== */\n" + open(os.path.join(H, "src", m), encoding="utf-8").read()
+js = "\n".join(src(m) for m in ORDER) + "\n" + APP_HEAD + "\n".join(src(m) for m in APP) + APP_TAIL
 assert "</script" not in js.lower(), "a module contains '</script' — would break inlining"
 out = tpl.replace("/*__CSS__*/", css).replace("/*__JS__*/", js)
 os.makedirs(os.path.join(H, "dist"), exist_ok=True)
