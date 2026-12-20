@@ -190,13 +190,19 @@ const payload = (f, mimeType) => ({ name: path.basename(f), mimeType, buffer: fs
       const shown = () => [...document.querySelectorAll('#bal-body tr')].map((tr) => tr.children[1].textContent);
       const fire = (v) => { i.value = v; i.dispatchEvent(new Event('change', { bubbles: true })); };
       const def = i.placeholder;
+      document.querySelectorAll('#file-list [data-file]').forEach((b) => { if (b.getAttribute('aria-expanded') !== 'true') b.click(); }); // show each file's accounts
       fire('測試帳戶');
       const named = shown().includes('測試帳戶') && Object.values(S.settings.accounts).includes('測試帳戶');
+      // the file list's own account table follows too (no stale name until the next redraw)
+      const inFiles = [...document.querySelectorAll('#file-list .accts td')].some((td) => td.textContent === '測試帳戶');
       fire('');
-      return { rows: inputs.length, keys: new Set(lines.map((l) => l.nameKey)).size, allGrey: inputs.every((x) => x.value === '' && x.placeholder),
+      // one row per account: the same bank, currency and number (masked or full) is one account
+      const groups = [];
+      for (const l of lines) if (!groups.some((g) => g.bankId === l.bankId && g.ccy === l.ccy && CC.deposit.sameNo(g.no, l.no))) groups.push(l);
+      return { rows: inputs.length, keys: groups.length, inFiles, allGrey: inputs.every((x) => x.value === '' && x.placeholder),
         named, back: shown().includes(def) && !Object.keys(S.settings.accounts).length };
     });
-    ok(acct.rows === acct.keys && acct.allGrey && acct.named && acct.back,
+    ok(acct.rows === acct.keys && acct.allGrey && acct.named && acct.inFiles && acct.back,
       `存款帳戶名稱: ${acct.rows} accounts listed once with a grey default; a name shows in 帳戶餘額 and emptied goes back`);
     await page.click('#set-close');
   }

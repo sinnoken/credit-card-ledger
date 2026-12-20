@@ -25,9 +25,11 @@
   /** 存款帳戶名稱: one row per account read (its own name or the grey default), then names saved for accounts not read now. */
   function renderAccountNames() {
     const names = S.settings.accounts || {}, rows = [], seen = new Set();
+    const done = [];
     for (const l of balanceLines()) {
-      if (seen.has(l.nameKey)) continue;
-      seen.add(l.nameKey);
+      // one account printed masked one month and in full another: one row (they share a name once one is given)
+      if (seen.has(l.nameKey) || done.some((d) => d.bankId === l.bankId && d.ccy === l.ccy && CC.deposit.sameNo(d.no, l.no))) continue;
+      seen.add(l.nameKey); done.push(l);
       rows.push({ key: l.nameKey, bank: l.bank, no: l.no + (l.ccy !== CC.deposit.TWD ? " " + l.ccy : ""), value: names[l.nameKey] || "", def: l.defaultName });
     }
     for (const [key, v] of Object.entries(names)) {
@@ -57,7 +59,7 @@
       const i = e.target.closest("[data-acct]"); if (!i) return;
       const v = i.value.trim(), accounts = Object.assign({}, S.settings.accounts);
       if (v && v !== i.placeholder) accounts[i.dataset.acct] = v; else { delete accounts[i.dataset.acct]; i.value = ""; } // empty or the default: no own name
-      S.settings.accounts = accounts; saveSettings(); renderExport();
+      S.settings.accounts = accounts; saveSettings(); renderExport(); renderFiles(); // the file list's account tables name them too
     });
     $("#slip-account").addEventListener("change", (e) => {
       S.settings.payslip = Object.assign({ companies: [] }, S.settings.payslip, { account: e.target.value.trim() });
