@@ -28,7 +28,7 @@
     markSort("#bal-head", "data-bsort", S.balSort);
     $("#bal-body").innerHTML = sortLines(b, S.balSort, BAL_KEYS).map((x) => `<tr${x.status === "bad" ? ' class="bad"' : ""} title="${esc(x.issue)}"><td>${esc(x.bank)}</td><td>${esc(x.account)}</td><td>${esc(x.ccy)}</td><td>${ymd(x.asOf)}</td>
       <td class="n">${moneyFx(x.opening)}</td><td class="n">${x.count ? moneyFx(x.inAmt) : "—"}</td><td class="n">${x.count ? moneyFx(x.outAmt) : "—"}</td><td class="n">${moneyFx(x.closing)}</td>
-      <td>${x.status === "bad" ? "不符" : x.status === "ok" ? "OK" : "只有餘額"}</td></tr>`).join("");
+      <td>${x.status === "bad" ? "不符" : x.status === "ok" ? "通過" : "只有餘額"}</td></tr>`).join("");
   }
   /** 依交易明細: every transaction of the accounts above; a mismatching account's rows are marked. */
   function renderTx(tx, balanceOnly) {
@@ -41,7 +41,7 @@
   function renderSums(sums) {
     const fx = (x) => x.fx.map((y) => `${esc(y.ccy)} ${moneyFx(y.amount)}`).join("<br>") || "—";
     const twd = (n) => moneyFx(Math.round(n));
-    const state = (x) => (x.bad ? x.bad + " 個不符" : x.missing.length ? "缺匯率" : "OK");
+    const state = CC.exporter.SUM_STATE;
     markSort("#sum-head", "data-ssort", S.sumSort);
     $("#sum-body").innerHTML = sortLines(sums.rows, S.sumSort, SUM_KEYS).map((x) => `<tr${x.bad || x.missing.length ? ' class="bad"' : ""}>
       <td>${esc(x.bank)}</td><td>${CC.deposit.asOfText(x, ymd) || "—"}</td><td class="n">${x.accounts}</td><td class="n">${twd(x.twd)}</td><td class="n">${fx(x)}</td>
@@ -52,7 +52,7 @@
     const used = new Map();
     for (const r of sums.rows) for (const y of r.fx) if (!used.has(y.ccy)) used.set(y.ccy, y);
     const have = [...used.values()].filter((y) => y.rate != null), miss = [...used.values()].filter((y) => y.rate == null);
-    $("#sum-rates").textContent = !used.size ? "沒有外幣帳戶。" : "匯率（每 1 單位折合新臺幣）："
+    $("#sum-rates").textContent = !used.size ? "沒有外幣帳戶。" : "匯率（每 1 單位折合台幣）："
       + (have.map((y) => `${y.ccy} ${y.rate}（${CC.deposit.rateSrc(y)}）`).join("、") || "無")
       + (miss.length ? `；${miss.map((y) => y.ccy).join("、")} 缺匯率，沒算進合計` + (miss.some((y) => y.ccy === "外幣") ? "（中國信託讀不出幣別）" : "") : "")
       + "。可在設定的「外幣匯率」填。";

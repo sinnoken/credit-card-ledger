@@ -18,7 +18,7 @@
     const L = Object.values(s.learned || {}), conf = L.filter((x) => x && x.conflict).length;
     $("#learned-count").textContent = L.length
       ? `已學會 ${L.length} 種摘要的分類` + (conf ? `，其中 ${conf} 種在舊紀錄有兩種分法（會標黃）` : "") + "。"
-      : "還沒有學到分類。匯入活頁簿，或在確認時按「套用到同摘要」。";
+      : "還沒有學到分類。匯入帳本，或在確認時按「套用到同摘要」。";
     $("#set-export").hidden = S.dl === null;
   }
   function renderBanks() {
@@ -65,7 +65,7 @@
         saveSettings();
         msg("#set-wb-msg", `已從「${file.name}」學到 ${res ? res.count : 0} 種摘要` + (res && res.conflicts ? `（${res.conflicts} 種有兩種分法）` : "") + "。", "ok");
         rebuildAll();
-      } catch (err) { msg("#set-wb-msg", "讀不了這個活頁簿：" + errMsg(err), "bad"); }
+      } catch (err) { msg("#set-wb-msg", "讀不了這個帳本：" + errMsg(err), "bad"); }
       e.target.value = ""; renderSettings();
     });
     $("#set-export").addEventListener("click", async () => {

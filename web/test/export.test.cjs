@@ -54,7 +54,7 @@ const { t, done } = L.runner();
     assert.strictEqual(ck.getRow(2).getCell(1).fill.fgColor.argb, 'FFF8CBAD');
     assert.strictEqual(ck.getRow(2).getCell(2).value, BANK_NAME[bad[0].bank]);
     assert.ok(ck.getRow(2).getCell(3).value instanceof Date);
-    assert.strictEqual(ck.getRow(3).getCell(8).value, 'OK');
+    assert.strictEqual(ck.getRow(3).getCell(8).value, '通過');
     assert.ok(!ck.getRow(3).getCell(1).fill || ck.getRow(3).getCell(1).fill.type !== 'pattern');
     assert.ok(String(ck.getRow(bad.length + 3).getCell(1).value).startsWith('說明：'));
     // confirmed rows lose their highlight

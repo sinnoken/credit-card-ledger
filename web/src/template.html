@@ -12,7 +12,7 @@
         <span class="brand-mark" aria-hidden="true">帳</span>
         <div>
           <h1>帳單轉帳本</h1>
-          <p class="brand-sub">PDF 帳單 → 活頁簿「固定」「浮動」「轉帳」</p>
+          <p class="brand-sub">PDF 帳單、薪資單 → 帳本「固定」「浮動」「收入」「轉帳」</p>
         </div>
       </div>
       <ol class="steps" id="steps" aria-label="進度">
@@ -89,7 +89,7 @@
 
       <div class="legend" aria-label="顏色說明">
         <span class="lg lg-guess">類型是猜的</span>
-        <span class="lg lg-ocr">摘要來自 OCR</span>
+        <span class="lg lg-ocr">摘要來自文字辨識</span>
         <span class="lg lg-bad">帳單核對不符</span>
         <span class="lg-note">確認或修改過的列不再上色。</span>
       <p class="keys" aria-label="快捷鍵">
@@ -102,7 +102,7 @@
       </div>
 
       <div class="empty" id="review-empty">
-        <p>放入帳單後，需要你看一眼的列會出現在這裡：程式猜的類型、OCR 讀出來的摘要、核對不符的帳單。</p>
+        <p>放入帳單後，需要你看一眼的列會出現在這裡：程式猜的類型、文字辨識（OCR）讀出來的摘要、不認得的薪資扣項、核對不符的帳單。</p>
         <p class="sub">點類型或摘要就能修改；改了類型會自動換到「固定」或「浮動」工作表。</p>
       </div>
       <div class="empty done" id="review-done" hidden>
@@ -154,7 +154,7 @@
             <button type="button" class="btn" id="btn-bank" disabled hidden>複製轉帳</button>
             <button type="button" class="btn" id="btn-bal" disabled hidden>複製餘額</button>
           </div>
-          <p class="hint" id="export-hint">Excel 檔含「固定」「浮動」「核對結果」「繳費」四張工作表。複製的內容含標題列，可直接貼到活頁簿。</p>
+          <p class="hint" id="export-hint">Excel 檔含「固定」「浮動」「核對結果」「繳費」四張工作表。複製的內容含標題列，可直接貼到帳本。</p>
           <details class="bal" id="bal-box" hidden>
             <summary id="bal-title">帳戶餘額</summary>
             <div class="filter bal-view" id="bal-view" role="group" aria-label="帳戶餘額的檢視"><button type="button" data-balview="tx" aria-pressed="false">依交易明細</button><button type="button" data-balview="acct" aria-pressed="false">依帳戶</button><button type="button" data-balview="bank" aria-pressed="true">依銀行彙整</button></div>
@@ -164,11 +164,11 @@
             </table>
             <p class="hint" id="tx-note"></p></div>
             <div class="bal-wrap" id="bal-acct" hidden><table class="accts">
-              <thead id="bal-head"><tr><th scope="col"><button type="button" class="sort" data-bsort="bank">銀行</button></th><th scope="col"><button type="button" class="sort" data-bsort="account">帳戶</button></th><th scope="col"><button type="button" class="sort" data-bsort="ccy">幣別</button></th><th scope="col"><button type="button" class="sort" data-bsort="asOf">截止日</button></th><th scope="col"><button type="button" class="sort" data-bsort="opening">月初</button></th><th scope="col"><button type="button" class="sort" data-bsort="in">存入</button></th><th scope="col"><button type="button" class="sort" data-bsort="out">支出</button></th><th scope="col"><button type="button" class="sort" data-bsort="closing">月底</button></th><th scope="col"><button type="button" class="sort" data-bsort="status">核對</button></th></tr></thead>
+              <thead id="bal-head"><tr><th scope="col"><button type="button" class="sort" data-bsort="bank">銀行</button></th><th scope="col"><button type="button" class="sort" data-bsort="account">帳戶</button></th><th scope="col"><button type="button" class="sort" data-bsort="ccy">幣別</button></th><th scope="col"><button type="button" class="sort" data-bsort="asOf">資料截止日</button></th><th scope="col"><button type="button" class="sort" data-bsort="opening">月初</button></th><th scope="col"><button type="button" class="sort" data-bsort="in">存入</button></th><th scope="col"><button type="button" class="sort" data-bsort="out">支出</button></th><th scope="col"><button type="button" class="sort" data-bsort="closing">月底</button></th><th scope="col"><button type="button" class="sort" data-bsort="status">核對</button></th></tr></thead>
               <tbody id="bal-body"></tbody>
             </table></div>
             <div class="bal-wrap" id="bal-bank"><table class="accts">
-              <thead id="sum-head"><tr><th scope="col"><button type="button" class="sort" data-ssort="bank">銀行</button></th><th scope="col"><button type="button" class="sort" data-ssort="asOf">截止日</button></th><th scope="col"><button type="button" class="sort" data-ssort="accounts">帳戶數</button></th><th scope="col"><button type="button" class="sort" data-ssort="twd">台幣</button></th><th scope="col">外幣（原幣）</th><th scope="col"><button type="button" class="sort" data-ssort="fxTwd">外幣折台幣</button></th><th scope="col"><button type="button" class="sort" data-ssort="total">合計（台幣）</button></th><th scope="col"><button type="button" class="sort" data-ssort="bad">核對</button></th></tr></thead>
+              <thead id="sum-head"><tr><th scope="col"><button type="button" class="sort" data-ssort="bank">銀行</button></th><th scope="col"><button type="button" class="sort" data-ssort="asOf">資料截止日</button></th><th scope="col"><button type="button" class="sort" data-ssort="accounts">帳戶數</button></th><th scope="col"><button type="button" class="sort" data-ssort="twd">台幣</button></th><th scope="col">外幣（原幣）</th><th scope="col"><button type="button" class="sort" data-ssort="fxTwd">外幣折台幣</button></th><th scope="col"><button type="button" class="sort" data-ssort="total">合計（台幣）</button></th><th scope="col"><button type="button" class="sort" data-ssort="bad">核對</button></th></tr></thead>
               <tbody id="sum-body"></tbody><tfoot id="sum-foot"></tfoot>
             </table>
             <p class="hint" id="sum-rates"></p></div>
@@ -205,15 +205,15 @@
       <fieldset class="grp">
         <legend>日期欄用哪一天</legend>
         <div class="radios" id="set-date">
-          <label><input type="radio" name="dateMode" id="dm-post" value="入帳日"> 入帳日<small>（預設；沒有入帳日用消費日，再沒有用帳單日）</small></label>
+          <label><input type="radio" name="dateMode" id="dm-post" value="入帳日"> 入帳日<small>（預設；沒有入帳日用消費日，再沒有用結帳日）</small></label>
           <label><input type="radio" name="dateMode" id="dm-buy" value="消費日"> 消費日</label>
-          <label><input type="radio" name="dateMode" id="dm-bill" value="帳單日"> 帳單日<small>（結帳日，同一份帳單同一天）</small></label>
+          <label><input type="radio" name="dateMode" id="dm-bill" value="帳單日"> 結帳日<small>（同一份帳單同一天）</small></label>
         </div>
       </fieldset>
 
       <fieldset class="grp">
         <legend>從帳本學分類</legend>
-        <p class="hint">選你的記帳活頁簿（.xlsx）。程式會記住每個摘要你分到哪一類，之後遇到同樣的摘要就自動分好。</p>
+        <p class="hint">選你平常記帳的帳本（.xlsx）。程式會記住每個摘要你分到哪一類，之後遇到同樣的摘要就自動分好。</p>
         <ul class="hint wb-map">
           <li><b>固定（Spend2）、浮動（Spend1）</b>：支出分到哪一類</li>
           <li><b>收入（Incomes）</b>：薪資項目分到哪一類</li>
@@ -244,7 +244,7 @@
 
       <fieldset class="grp">
         <legend>外幣匯率（銀行彙整用）</legend>
-        <p class="hint">每 1 單位外幣折合多少新臺幣。對帳單印的匯率優先：先用台北富邦的月底參考匯率，再用將來銀行的月底關帳匯率，那個幣別兩份都沒有時才用這裡填的；空白用灰字的預設值（約略）。</p>
+        <p class="hint">每 1 單位外幣折合多少台幣。對帳單印的匯率優先：先用台北富邦的月底參考匯率，再用將來銀行的月底關帳匯率，那個幣別兩份都沒有時才用這裡填的；空白用灰字的預設值（約略）。</p>
         <div class="rates" id="rate-grid"></div>
       </fieldset>
 

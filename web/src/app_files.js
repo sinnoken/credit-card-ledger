@@ -17,7 +17,7 @@
       const inn = rs.filter((x) => x.amount > 0).reduce((t, x) => t + x.amount, 0), out = rs.filter((x) => x.amount < 0).reduce((t, x) => t - x.amount, 0);
       return `<tr${r.ok ? "" : ' class="bad"'}><td>${esc(CC.deposit.accountName(f.bank.id, f.bank.name, a, S.settings))}</td><td>${esc(a.ccy || "TWD")}</td>
         <td class="n">${moneyFx(a.opening)}</td><td class="n">${rs.length ? moneyFx(inn) : "—"}</td><td class="n">${rs.length ? moneyFx(out) : "—"}</td><td class="n">${moneyFx(a.closing)}</td>
-        <td>${!r.ok ? "不符" : r.checked ? "OK" : "只有餘額"}</td></tr>`;
+        <td>${!r.ok ? "不符" : r.checked ? "通過" : "只有餘額"}</td></tr>`;
     }).join("");
     return `<table class="accts"><thead><tr><th>帳戶</th><th>幣別</th><th>月初</th><th>存入</th><th>支出</th><th>月底</th><th>核對</th></tr></thead><tbody>${rows}</tbody></table>`;
   }

@@ -233,7 +233,7 @@
       if (!Array.isArray(o.ocrFix)) fail("ocrFix 必須是陣列");
       o.ocrFix.forEach((p, i) => {
         if (!Array.isArray(p) || p.length !== 2 || typeof p[0] !== "string" || typeof p[1] !== "string")
-          fail("OCR 校正第 " + (i + 1) + " 筆格式錯誤");
+          fail("文字辨識校正第 " + (i + 1) + " 筆格式錯誤");
       });
     }
     return o;
@@ -357,7 +357,7 @@
         else if (transfer) bank.add(type);
       }
     }
-    if (!found) throw new Error("活頁簿裡找不到" + Object.keys(S.LEDGER_SHEETS).map((n) => `「${S.sheetLabel(n)}」`).join("") + "任何一張工作表");
+    if (!found) throw new Error("帳本裡找不到" + Object.keys(S.LEDGER_SHEETS).map((n) => `「${S.sheetLabel(n)}」`).join("") + "任何一張工作表");
     for (const k of conflict) hist[k].conflict = true;
     return { learned: hist, count: Object.keys(hist).length, conflicts: conflict.size, fixedTypes: Array.from(fixed),
       incomeTypes: Array.from(income), bankTargets: Array.from(bank) };

@@ -168,7 +168,7 @@ const st = { bank: 'xbk', closing: '2026-10-31', accounts: [twd, usd, only] };
     const bals = D.balanceRows([{ name: 'a.pdf', bank, st }], {});
     const btsv = E.balanceTSV(bals).split('\n').map((l) => l.split('\t'));
     assert.deepStrictEqual(btsv[0], E.BAL_HEAD);
-    assert.deepStrictEqual(btsv[1], ['範例銀行', '範例銀行101', 'TWD', '2026/10/31', '1000', '500', '250', '1250', 'OK', '2', 'a.pdf']); // 截止日 = the statement's closing date
+    assert.deepStrictEqual(btsv[1], ['範例銀行', '範例銀行101', 'TWD', '2026/10/31', '1000', '500', '250', '1250', '通過', '2', 'a.pdf']); // 截止日 = the statement's closing date
     assert.deepStrictEqual(btsv[3], ['範例銀行', '範例銀行777', 'TWD', '2026/10/31', '', '0', '0', '2500000', '只有餘額', '0', 'a.pdf']);
     // the xlsx round-trips both sheets
     const buf = await E.toXlsx([], [], bals);
@@ -176,7 +176,7 @@ const st = { bank: 'xbk', closing: '2026-10-31', accounts: [twd, usd, only] };
     const wl = wb.getWorksheet(E.BAL_SHEET);
     assert.ok(!wb.getWorksheet('轉帳'), 'no 轉帳 sheet from balances alone');
     assert.deepStrictEqual([wl.getRow(1).getCell(2).value, wl.getRow(2).getCell(2).value, wl.getRow(2).getCell(8).value], ['帳戶', '範例銀行101', 1250]);
-    assert.deepStrictEqual([wl.getRow(1).getCell(4).value, wl.getRow(2).getCell(4).value.toISOString().slice(0, 10), wl.getRow(2).getCell(4).numFmt], ['截止日', '2026-10-31', 'yyyy/m/d']);
+    assert.deepStrictEqual([wl.getRow(1).getCell(4).value, wl.getRow(2).getCell(4).value.toISOString().slice(0, 10), wl.getRow(2).getCell(4).numFmt], ['資料截止日', '2026-10-31', 'yyyy/m/d']);
     assert.ok(/^A1:K1$/.test(String(wl.autoFilter)), 'the 帳戶餘額 header carries Excel filter buttons (sort in Excel): ' + JSON.stringify(wl.autoFilter));
     assert.ok(!(await (async () => { const w2 = new ExcelJS.Workbook(); await w2.xlsx.load(await E.toXlsx([], [])); return w2.getWorksheet(E.BAL_SHEET); })()), 'no 帳戶餘額 sheet without balances');
   });
@@ -259,7 +259,7 @@ const st = { bank: 'xbk', closing: '2026-10-31', accounts: [twd, usd, only] };
     const tx = D.txRows(D.balanceRows([{ name: 'a.pdf', bank, st }, pic], {}));
     const tsv = E.txTSV(tx).split('\n').map((l) => l.split('\t'));
     assert.deepStrictEqual(tsv[0], E.TX_HEAD);
-    assert.deepStrictEqual(tsv[1], ['範例銀行', '範例銀行101', 'TWD', '2026/10/5', '薪資', '500', '', '1500', '', 'OK', 'a.pdf']);
+    assert.deepStrictEqual(tsv[1], ['範例銀行', '範例銀行101', 'TWD', '2026/10/5', '薪資', '500', '', '1500', '', '通過', 'a.pdf']);
     assert.deepStrictEqual(tsv[4], ['中國信託', '中國信託2222', 'TWD', '2026/10/2', '（摘要是圖片，見原對帳單）', '', '4', '6', '', '不符', 'c.pdf']);
     const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await E.toXlsx([], [], D.balanceRows([{ name: 'a.pdf', bank, st }], {}), null, tx));
     const ws = wb.getWorksheet(E.TX_SHEET);
@@ -276,9 +276,10 @@ const st = { bank: 'xbk', closing: '2026-10-31', accounts: [twd, usd, only] };
     const sums = { rows, total: D.bankTotal(rows) };
     const tsv = E.bankSumTSV(sums).split('\n').map((l) => l.split('\t'));
     assert.deepStrictEqual(tsv[0], E.SUM_HEAD);
-    assert.deepStrictEqual(tsv[1], ['甲銀行', '2026/10/31', '2', '1000', 'USD 15', '450', '1450', '1', 'USD 30（台北富邦 2026-10 月底買匯）']);
-    assert.deepStrictEqual(tsv[2], ['乙銀行', '2026/10/30', '1', '0', '外幣 7', '0', '0', '', '外幣 —（缺匯率）；外幣 缺匯率，沒算進合計']);
-    assert.deepStrictEqual(tsv[3], ['總計', '2026/10/30～2026/10/31', '3', '1000', '', '450', '1450', '1', '外幣 缺匯率，沒算進合計']);
+    assert.deepStrictEqual([E.SUM_HEAD[1], E.SUM_HEAD[7], E.BAL_HEAD[3]], ['資料截止日', '核對', '資料截止日']);   // the same words as on the page
+    assert.deepStrictEqual(tsv[1], ['甲銀行', '2026/10/31', '2', '1000', 'USD 15', '450', '1450', '1 個不符', 'USD 30（台北富邦 2026-10 月底買匯）']);
+    assert.deepStrictEqual(tsv[2], ['乙銀行', '2026/10/30', '1', '0', '外幣 7', '0', '0', '缺匯率', '外幣 —（缺匯率）；外幣 缺匯率，沒算進合計']);
+    assert.deepStrictEqual(tsv[3], ['總計', '2026/10/30～2026/10/31', '3', '1000', '', '450', '1450', '1 個不符', '外幣 缺匯率，沒算進合計']);
     const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await E.toXlsx([], [], [], sums));
     const ws = wb.getWorksheet(E.SUM_SHEET);
     assert.deepStrictEqual([ws.getRow(2).getCell(1).value, ws.getRow(2).getCell(2).value, ws.getRow(2).getCell(7).value, ws.getRow(4).getCell(1).value, ws.getRow(4).getCell(7).value],

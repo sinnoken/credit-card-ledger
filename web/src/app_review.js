@@ -93,7 +93,7 @@
     if (open) {
       const same = S.rows.filter((x) => U.norm(x.desc) === U.norm(r.desc)).length;
       h += `<tr class="detail" data-for="${r.id}"><td colspan="10"><div class="det">
-        <div class="det-crop">${r.crop ? `<img src="${esc(r.crop)}" alt="帳單上的摘要原圖">` : `<p class="none">${r.ocr ? "沒有原圖（辨識失敗）" : "這筆摘要直接取自 PDF 文字，沒有 OCR。"}</p>`}</div>
+        <div class="det-crop">${r.crop ? `<img src="${esc(r.crop)}" alt="帳單上的摘要原圖">` : `<p class="none">${r.ocr ? "沒有原圖（辨識失敗）" : "這筆摘要直接取自 PDF 文字，沒有經過文字辨識。"}</p>`}</div>
         <dl>
           ${r.ocr ? `<dt>辨識原文</dt><dd>${esc(r.ocrText || "—")}</dd><dt>清理後</dt><dd>${esc(r.ocrClean || "—")}</dd>` : ""}
           <dt>帳單原文</dt><dd>${esc(r.descRaw || r.desc)}</dd>

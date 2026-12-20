@@ -30,12 +30,14 @@
   E.TRANSFER = "轉帳";
   // bank deposit statements: one line per account (opening, in, out, closing); their transactions are not exported (they would count twice)
   E.BAL_SHEET = "帳戶餘額";
-  E.BAL_HEAD = ["銀行", "帳戶", "幣別", "截止日", "月初餘額", "存入合計", "支出合計", "月底餘額", "核對", "筆數", "來源"];
+  E.BAL_HEAD = ["銀行", "帳戶", "幣別", "資料截止日", "月初餘額", "存入合計", "支出合計", "月底餘額", "核對", "筆數", "來源"];
   E.BAL_WIDTHS = [12, 22, 7, 11, 14, 14, 14, 14, 12, 7, 36];
-  const BAL_STATUS = { ok: "OK", bad: "不符", balance: "只有餘額" };
+  const BAL_STATUS = { ok: "通過", bad: "不符", balance: "只有餘額" };
   // the same accounts per bank: month-end TWD plus the foreign currencies converted at the rate shown (CC.deposit.bankRows)
   E.SUM_SHEET = "銀行彙整";
-  E.SUM_HEAD = ["銀行", "截止日", "帳戶數", "台幣", "外幣（原幣）", "外幣折台幣", "合計（台幣）", "不符", "匯率"];
+  E.SUM_HEAD = ["銀行", "資料截止日", "帳戶數", "台幣", "外幣（原幣）", "外幣折台幣", "合計（台幣）", "核對", "匯率"];
+  /** 核對 of a bank line or the total, as on the page: accounts that do not add up, else a currency without a rate, else 通過. */
+  E.SUM_STATE = (x) => (x.bad ? x.bad + " 個不符" : x.missing.length ? "缺匯率" : "通過");
   E.SUM_WIDTHS = [12, 22, 8, 16, 28, 16, 16, 7, 48];
   // their transactions, for reference only (CC.deposit.txRows): not a ledger sheet, nothing here is counted again
   E.TX_SHEET = "交易明細";
@@ -43,10 +45,10 @@
   E.TX_WIDTHS = [12, 22, 7, 11, 26, 14, 14, 14, 40, 8, 36];
   const fxText = (fx) => (fx || []).map((x) => `${x.ccy} ${x.amount}`).join("、");
   const asOf = (x) => CC.deposit.asOfText(x, (d) => E.slashDate(d));
-  const sumLines = (sums) => (sums.rows || []).map((b) => [b.bank, asOf(b), b.accounts, b.twd, fxText(b.fx), b.fx.length ? b.fxTwd : null, b.total, b.bad || null,
+  const sumLines = (sums) => (sums.rows || []).map((b) => [b.bank, asOf(b), b.accounts, b.twd, fxText(b.fx), b.fx.length ? b.fxTwd : null, b.total, E.SUM_STATE(b),
     CC.deposit.rateText(b.fx) + (b.missing.length ? `；${b.missing.join("、")} 缺匯率，沒算進合計` : "")])
-    .concat([["總計", asOf(sums.total), sums.total.accounts, sums.total.twd, "", sums.total.fxTwd || null, sums.total.total, sums.total.bad || null, sums.total.missing.length ? `${sums.total.missing.join("、")} 缺匯率，沒算進合計` : ""]]);
-  E.NOTE ="說明：黃底＝類型是程式猜的；藍底＝摘要來自 OCR，可能有錯字；紅底＝金額核對不符。";
+    .concat([["總計", asOf(sums.total), sums.total.accounts, sums.total.twd, "", sums.total.fxTwd || null, sums.total.total, E.SUM_STATE(sums.total), sums.total.missing.length ? `${sums.total.missing.join("、")} 缺匯率，沒算進合計` : ""]]);
+  E.NOTE ="說明：黃底＝類型是程式猜的；藍底＝摘要來自文字辨識（OCR），可能有錯字；紅底＝金額核對不符。";
   E.FILL_GUESS = "FFF2CC";
   E.FILL_OCR = "DDEBF7";
   E.FILL_BAD = "F8CBAD";
@@ -165,11 +167,11 @@
 
   /** 銀行彙整 as TSV: sums ={ rows: CC.deposit.bankRows, total: CC.deposit.bankTotal }; the last line is 總計. */
   E.bankSumTSV = (sums) => [E.SUM_HEAD.join("\t")].concat(sumLines(sums).map((l) =>
-    l.map((v, i) => ([3, 5, 6].includes(i) ? amountCell(v) : v == null ? "" : i === 1 || i === 2 || i === 7 ? String(v) : E.textCell(v))).join("\t"))).join("\n");
+    l.map((v, i) => ([3, 5, 6].includes(i) ? amountCell(v) : v == null ? "" : i === 1 || i === 2 ? String(v) : E.textCell(v))).join("\t"))).join("\n");
 
   const fill = (argb) => ({ type: "pattern", pattern: "solid", fgColor: { argb: "FF" + argb } });
 
-  const resultText = (ck) => (ck.error ? (/^(需核對|不符)/.test(ck.error) ? ck.error : "錯誤：" + ck.error) : ck.ok ? "OK" : "不符，請檢查");
+  const resultText = (ck) => (ck.error ? (/^(需核對|不符)/.test(ck.error) ? ck.error : "錯誤：" + ck.error) : ck.ok ? "通過" : "不符，請檢查");
 
   /** rows: OutRow[]; checks: [{file, bank, closing, prev, cur, total, expect, ok, count, error?, due?, card?}]; bals: CC.deposit.balanceRows lines (optional) → ArrayBuffer */
   E.toXlsx = async (rows, checks, bals, sums, tx) => {
@@ -197,7 +199,7 @@
         ck.total ?? null, ck.expect ?? null, res, ck.count ?? 0, due === E.NO_PAY ? due : E.toDate(due)]);
       r.getCell(3).numFmt = "yyyy/m/d";
       r.getCell(10).numFmt = "yyyy/m/d";
-      if (res !== "OK") for (let i = 1; i <= E.CHECK_HEAD.length; i++) r.getCell(i).fill = fill(E.FILL_BAD);
+      if (res !== "通過") for (let i = 1; i <= E.CHECK_HEAD.length; i++) r.getCell(i).fill = fill(E.FILL_BAD);
     }
     ws.addRow([]);
     ws.addRow([E.NOTE]);
@@ -252,7 +254,7 @@
         const r = ws.addRow(l);
         for (const c of [4, 6, 7]) r.getCell(c).numFmt = "#,##0";
         if (k === lines.length - 1) r.eachCell((c) => { c.font = { bold: true }; });           // 總計
-        else if (l[7]) for (let i = 1; i <= E.SUM_HEAD.length; i++) r.getCell(i).fill = fill(E.FILL_BAD);
+        else if (sums.rows[k].bad) for (let i = 1; i <= E.SUM_HEAD.length; i++) r.getCell(i).fill = fill(E.FILL_BAD);
       });
       E.SUM_WIDTHS.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
       ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1 + lines.length - 1, column: E.SUM_HEAD.length } };

@@ -55,8 +55,8 @@
     $("#export-summary").textContent = !rows.length && !bals ? "等明細出來" : running ? "還在處理帳單…" :
       pend ? `還有 ${pend} 筆待確認，也可以先匯出` : "可以匯出了";
     $("#export-hint").textContent = S.dl === null
-      ? "這個環境不能存檔，請用「複製固定」「複製浮動」「複製繳費」" + (inc ? "「複製收入」" : "") + (bank ? "「複製轉帳」" : "") + "，貼到活頁簿對應的工作表。複製的內容含標題列。"
-      : "Excel 檔含「固定」「浮動」「核對結果」「繳費」" + extra.map((x) => `「${x}」`).join("") + "四五六七八九"[extra.length] + "張工作表。複製的內容含標題列，可直接貼到活頁簿。";
+      ? "這個環境不能存檔，請用「複製固定」「複製浮動」「複製繳費」" + (inc ? "「複製收入」" : "") + (bank ? "「複製轉帳」" : "") + "，貼到帳本對應的工作表。複製的內容含標題列。"
+      : "Excel 檔含「固定」「浮動」「核對結果」「繳費」" + extra.map((x) => `「${x}」`).join("") + "四五六七八九"[extra.length] + "張工作表。複製的內容含標題列，可直接貼到帳本。";
   }
   function exportRows(sheet) {
     return S.rows.filter((r) => !r.excluded && (!sheet || r.sheet === sheet))
@@ -70,7 +70,7 @@
       card: f.kind === "deposit" ? "" : f.kind === "payslip" ? ((S.rows.find((r) => r.fid === f.id) || {}).card || "") // account as rebuilt from settings
         : f.bank ? ((S.settings.cards || {})[f.bank.id] || {}).name || f.bank.card : "",
       total: f.rec ? f.rec.total : null, expect: f.rec ? f.rec.expect : null,
-      ok: fileOk(f), count: f.count || 0, // a statement warn (st.warn) is not "OK" in 核對結果
+      ok: fileOk(f), count: f.count || 0, // a statement warn (st.warn) is not "通過" in 核對結果
       kind: f.kind, // a payslip's 實發 and a deposit account are not bills: kept out of 繳費
       error: f.status === "ok" ? (warnOf(f) ? "需核對：" + warnOf(f) : undefined)
         : f.status === "bad" ? (warnOf(f) ? "不符，請檢查；需核對：" + warnOf(f) : undefined)
@@ -106,7 +106,7 @@
       p.then(() => {
         box.hidden = true; S.exported = true;
         msg("#export-msg", bal || sum || txs ? `已複製${sheet} ${rows.length} 筆（含標題列），貼到任一空白工作表對照；帳本本身沒有這張表。`
-          : `已複製${sheet} ${rows.length} 筆（含標題列），貼到活頁簿「${CC.settings.sheetLabel(sheet)}」工作表。`, "ok");
+          : `已複製${sheet} ${rows.length} 筆（含標題列），貼到帳本「${CC.settings.sheetLabel(sheet)}」工作表。`, "ok");
         renderSteps();
       }, fallback);
     } catch (e) { fallback(); }
