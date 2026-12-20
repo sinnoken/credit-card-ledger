@@ -199,6 +199,7 @@
     <div class="drawer-in" id="settings-form">
       <div class="drawer-head">
         <h2 id="set-h">設定</h2>
+        <span class="saved" id="set-saved" role="status" hidden>已儲存</span>
         <button type="button" class="btn ghost" id="set-close">關閉</button>
       </div>
 
@@ -222,6 +223,7 @@
         <p class="hint">只讀摘要和類型，不會改動你的檔案，也不會上傳。帳本有新分類時再匯入一次就好。</p>
         <input type="file" id="set-workbook" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
         <p class="note" id="set-wb-msg" role="status" hidden></p>
+        <p class="learned" id="learned-count"></p>
       </fieldset>
 
       <fieldset class="grp">
@@ -243,6 +245,18 @@
       </fieldset>
 
       <fieldset class="grp">
+        <legend>存款帳戶名稱</legend>
+        <p class="hint">帳戶餘額、交易明細與 Excel 會用這裡的名稱；空白用灰字的預設名稱（銀行＋帳號尾碼）。</p>
+        <div class="card-wrap" id="acct-wrap">
+          <table class="cards">
+            <thead><tr><th scope="col">銀行</th><th scope="col">帳號</th><th scope="col">名稱</th></tr></thead>
+            <tbody id="acct-body"></tbody>
+          </table>
+        </div>
+        <p class="hint" id="acct-empty">放入存款對帳單後，這裡會列出每個帳戶。</p>
+      </fieldset>
+
+      <fieldset class="grp">
         <legend>外幣匯率（銀行彙整用）</legend>
         <p class="hint">每 1 單位外幣折合多少台幣。對帳單印的匯率優先：先用台北富邦的月底參考匯率，再用將來銀行的月底關帳匯率，那個幣別兩份都沒有時才用這裡填的；空白用灰字的預設值（約略）。</p>
         <div class="rates" id="rate-grid"></div>
@@ -256,8 +270,6 @@
         </div>
         <p class="note" id="set-msg" role="status" hidden></p>
       </fieldset>
-
-      <p class="learned" id="learned-count"></p>
     </div>
   </dialog>
 

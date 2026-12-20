@@ -59,19 +59,21 @@
     if (!m) return "";
     return /\*/.test(s) ? m[1] : m[1].slice(-4);
   };
-  /** Name used as 帳戶名稱: the user's own (settings.accounts[key]), else '<銀行><名稱>' when the statement prints the account's
-   *  name (acct.name, e.g. a 將來銀行 pocket), else '<銀行><尾碼>'; plus the currency unless TWD. */
-  D.accountName = (bankId, bankName, acct, s) => {
+  /** The settings.accounts key that holds the user's own name of an account, or null: the exact key, else a name given for
+   *  the masked number also finds the full one (and the reverse), same bank and currency. */
+  D.nameKey = (bankId, acct, s) => {
     const names = (s && s.accounts) || {}, key = D.accountKey(bankId, acct.no, acct.ccy);
-    let own = names[key];
-    if (!own) {   // a name given for the masked number also finds the full one (and the reverse), same bank and currency
-      const hit = Object.keys(names).find((k) => {
-        const m = /^([^:]*):([^|]*)(?:\|(.*))?$/.exec(k);
-        return m && m[1] === bankId && (m[3] || D.TWD) === (acct.ccy || D.TWD) && D.sameNo(m[2], acct.no);
-      });
-      if (hit) own = names[hit];
-    }
-    if (own) return own;
+    if (names[key]) return key;
+    return Object.keys(names).find((k) => {
+      const m = /^([^:]*):([^|]*)(?:\|(.*))?$/.exec(k);
+      return names[k] && m && m[1] === bankId && (m[3] || D.TWD) === (acct.ccy || D.TWD) && D.sameNo(m[2], acct.no);
+    }) || null;
+  };
+  /** Name used as 帳戶名稱: the user's own (settings.accounts, D.nameKey), else '<銀行><名稱>' when the statement prints the
+   *  account's name (acct.name, e.g. a 將來銀行 pocket), else '<銀行><尾碼>'; plus the currency unless TWD. */
+  D.accountName = (bankId, bankName, acct, s) => {
+    const k = D.nameKey(bankId, acct, s);
+    if (k) return s.accounts[k];
     return bankName + (acct.name || D.tail(acct.no)) + (acct.ccy && acct.ccy !== D.TWD ? "(" + acct.ccy + ")" : "");
   };
 
@@ -192,7 +194,8 @@
       for (const a of f.st.accounts) {
         const rows = a.rows || [], r = D.reconcileAccount(a);
         const line = {
-          bank: f.bank.name, bankId: f.bank.id, account: D.accountName(f.bank.id, f.bank.name, a, s), no: a.no, kind: a.kind || "", ccy: a.ccy || D.TWD,
+          bank: f.bank.name, bankId: f.bank.id, account: D.accountName(f.bank.id, f.bank.name, a, s), defaultName: D.accountName(f.bank.id, f.bank.name, a, {}),
+          nameKey: D.nameKey(f.bank.id, a, s) || D.accountKey(f.bank.id, a.no, a.ccy), no: a.no, kind: a.kind || "", ccy: a.ccy || D.TWD,
           opening: num(a.opening) ? a.opening : null,
           inAmt: round2(rows.filter((x) => x.amount > 0).reduce((t, x) => t + x.amount, 0)),
           outAmt: round2(rows.filter((x) => x.amount < 0).reduce((t, x) => t - x.amount, 0)), // from 0 upward: never -0

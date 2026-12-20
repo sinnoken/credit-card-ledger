@@ -65,7 +65,17 @@
     : r && r.kind === "deduct" ? allTypes().concat(CC.payslip.bankTargets(S.settings).map((t) => [t, "轉帳"])) : allTypes());
   const sheetFor = (r, type) => CC.payslip.sheetFor(r, type, S.settings);
   const errMsg = (e) => (e && (e.message || e.code)) || String(e);
-  function saveSettings() { try { CC.settings.save(S.settings); } catch (e) { /* storage blocked: keep in memory */ } }
+  let savedTimer = null;
+  function saveSettings() {
+    let ok = false;
+    try { ok = CC.settings.save(S.settings) !== false; } catch (e) { /* storage blocked: keep in memory */ }
+    // a change made in the settings drawer says so for a moment (settings save as you go, there is no save button)
+    const dlg = doc.getElementById("settings"), note = doc.getElementById("set-saved");
+    if (dlg && dlg.open && note) {
+      note.textContent = ok ? "已儲存" : "只在這個分頁有效（瀏覽器不讓存檔）";
+      note.hidden = false; clearTimeout(savedTimer); savedTimer = setTimeout(() => { note.hidden = true; }, ok ? 1500 : 4000);
+    }
+  }
 
   /* review-table sort: header click cycles ascending → descending → file order (S.sort = null) */
   const collator = new Intl.Collator("zh-Hant", { numeric: true });

@@ -67,6 +67,16 @@ const st = { bank: 'xbk', closing: '2026-10-31', accounts: [twd, usd, only] };
     assert.ok(!D.reconcile({ accounts: [] }).ok);                                              // nothing found is not a pass
   });
 
+  await t('nameKey: the settings key holding the own name of an account (exact or the masked spelling); none → null', () => {
+    const s = { accounts: { 'xbk:123456***101': '薪轉戶', 'xbk:987654***321|USD': '美金戶' } };
+    assert.strictEqual(D.nameKey('xbk', { no: '123456***101', ccy: 'TWD' }, s), 'xbk:123456***101');
+    assert.strictEqual(D.nameKey('xbk', { no: '123456789101', ccy: 'TWD' }, s), 'xbk:123456***101');   // full number, masked key
+    assert.strictEqual(D.nameKey('xbk', { no: '987654***321', ccy: 'USD' }, s), 'xbk:987654***321|USD');
+    assert.strictEqual(D.nameKey('xbk', { no: '987654***321', ccy: 'TWD' }, s), null);                  // another currency
+    assert.strictEqual(D.nameKey('ybk', { no: '123456***101', ccy: 'TWD' }, s), null);                  // another bank
+    assert.strictEqual(D.nameKey('xbk', { no: '123456***101', ccy: 'TWD' }, {}), null);
+  });
+
   await t('accountName: own name from settings (masked number matches), else bank + tail, currency suffix unless TWD', () => {
     const s = { accounts: { 'xbk:123456***101': '薪轉戶' } };
     assert.deepStrictEqual(st.accounts.map((a) => D.accountName(bank.id, bank.name, a, s)), ['薪轉戶', '範例銀行321(USD)', '範例銀行777']);

@@ -383,7 +383,12 @@ tr.detail > td { background: var(--bg); padding: 12px 14px 14px 40px; height: au
 .cards input, .cards select {
   width: 100%; min-width: 96px; min-height: 32px; padding: 3px 6px; border: 1px solid var(--rule); border-radius: 2px; background: var(--bg);
 }
-.learned { font-size: 13px; color: var(--muted); border-top: 1px solid var(--rule); padding-top: 10px; }
+.learned { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
+/* a value of your own stands out from the grey default shown as placeholder */
+.rates input, .cards input { color: var(--ink); font-weight: 600; }
+.rates input::placeholder, .cards input::placeholder { color: var(--muted); font-weight: 400; opacity: 1; }
+.cards td.no { font-family: var(--f-mono); color: var(--muted); white-space: nowrap; }
+.saved { margin-left: auto; margin-right: 12px; font-size: 13px; color: var(--ok-ink); }
 
 /* ---------- narrow ---------- */
 @media (max-width: 760px) {

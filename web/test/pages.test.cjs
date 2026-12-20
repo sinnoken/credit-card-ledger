@@ -38,6 +38,24 @@ const payload = (f, mimeType) => ({ name: path.basename(f), mimeType, buffer: fs
   ok(rate.cells === 14 && rate.placeholder === '31' && rate.kept === 30.5 && rate.bad === undefined && rate.empty === undefined,
     `設定的外幣匯率: 14 currencies, a value is saved, empty or negative goes back to the default (${JSON.stringify(rate)})`);
 
+  // 設定: a card name of your own vs the grey default; the drawer says when a change is saved; the learned count sits with
+  // 從帳本學分類; the drop zone lists the card banks and the deposit banks apart
+  await page.click('#btn-settings');
+  const set = await page.evaluate(() => {
+    const i = document.getElementById('card-name-fubon'), note = document.getElementById('set-saved');
+    const fire = (v) => { i.value = v; i.dispatchEvent(new Event('change', { bubbles: true })); return CC.app.state.settings.cards.fubon.name; };
+    const r = { empty: i.value, placeholder: i.placeholder, own: fire('我的富邦卡'), saved: !note.hidden && note.textContent, back: fire('') };
+    r.after = document.getElementById('card-name-fubon').value;
+    r.learnedIn = document.getElementById('learned-count').closest('fieldset').querySelector('legend').textContent;
+    r.banks = document.getElementById('drop-banks').innerText.split('\n').map((l) => l.split('：')[0]);
+    r.acctEmpty = !document.getElementById('acct-empty').hidden && document.getElementById('acct-wrap').hidden;
+    return r;
+  });
+  ok(set.empty === '' && set.placeholder === '台北富邦信用卡' && set.own === '我的富邦卡' && set.saved === '已儲存' && set.back === '台北富邦信用卡' && set.after === ''
+    && set.learnedIn === '從帳本學分類' && set.banks.join() === '信用卡,存款對帳單' && set.acctEmpty,
+    `設定: card name default shown grey, own name kept, emptied back to the default, 已儲存 shown, learned count under 從帳本學分類, two support lines (${JSON.stringify(set)})`);
+  await page.click('#set-close');
+
   if (need(['pdf'], 'pages.test statements')) {
     const pdfs = fs.readdirSync(path.join(FIX, 'pdf')).filter((f) => f.endsWith('.pdf')).map((f) => path.join(FIX, 'pdf', f));
     await page.setInputFiles('#file-input', pdfs.map((f) => payload(f, 'application/pdf')));
@@ -163,6 +181,24 @@ const payload = (f, mimeType) => ({ name: path.basename(f), mimeType, buffer: fs
     const dates = await page.$$eval('#tx-body tr', (l) => l.map((tr) => tr.children[3].textContent));
     ok(dates.every((d, i) => !i || d >= dates[i - 1]), '依交易明細 sorts by 日期');
     await page.click('#bal-view [data-balview="acct"]');
+
+    // 存款帳戶名稱: every account read is listed once with its default greyed; a name given there shows in 帳戶餘額, emptied it goes back
+    await page.click('#btn-settings');
+    const acct = await page.evaluate(() => {
+      const S = CC.app.state, lines = CC.deposit.balanceRows(S.files.filter((f) => f.kind === 'deposit'), S.settings);
+      const inputs = [...document.querySelectorAll('#acct-body [data-acct]')], i = inputs[0];
+      const shown = () => [...document.querySelectorAll('#bal-body tr')].map((tr) => tr.children[1].textContent);
+      const fire = (v) => { i.value = v; i.dispatchEvent(new Event('change', { bubbles: true })); };
+      const def = i.placeholder;
+      fire('測試帳戶');
+      const named = shown().includes('測試帳戶') && Object.values(S.settings.accounts).includes('測試帳戶');
+      fire('');
+      return { rows: inputs.length, keys: new Set(lines.map((l) => l.nameKey)).size, allGrey: inputs.every((x) => x.value === '' && x.placeholder),
+        named, back: shown().includes(def) && !Object.keys(S.settings.accounts).length };
+    });
+    ok(acct.rows === acct.keys && acct.allGrey && acct.named && acct.back,
+      `存款帳戶名稱: ${acct.rows} accounts listed once with a grey default; a name shows in 帳戶餘額 and emptied goes back`);
+    await page.click('#set-close');
   }
   ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close(); srv.close();

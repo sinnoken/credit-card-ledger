@@ -164,10 +164,11 @@ CC.deposit.reconcileAccount(a) → { ok, checked, issue? }   // opening + rows =
 CC.deposit.reconcile(st) → { total, expect, ok, accounts:[{no, ok, checked, issue?}] }   // ok needs ≥1 account and all accounts ok
 CC.deposit.accountKey(bankId, no, ccy) → '<bankId>:<no as printed>' (+'|<ccy>' unless TWD: one number can hold several currencies)
 CC.deposit.sameNo(a, b)                    // each '*'/'X' is one digit: 400100***277 ≈ 400100522277 when every visible character agrees
+CC.deposit.nameKey(bankId, account, settings) → key | null   // the settings.accounts key holding the account's own name (exact, or the masked / full spelling)
 CC.deposit.accountName(bankId, bankName, account, settings) → 帳戶名稱   // settings.accounts[key] (a name for the masked number also finds the full one) or '<銀行><尾碼>' (+'(USD)' unless TWD)
 CC.deposit.DEFAULT_RATES = { USD, EUR, JPY, GBP, AUD, CAD, CHF, HKD, SGD, NZD, SEK, THB, ZAR, CNY }   // rough TWD per unit, last resort, shown as 預設（約略）
 CC.deposit.rates(ccys, files, settings) → { CCY: { rate, src:'fubon'|'nextbank'|'settings'|'default', month? } }   // D.RATE_BANKS order (富邦, then 將來銀行), the latest statement of that bank printing it; else settings.rates, else default; none for TWD/外幣/unknown
-CC.deposit.balanceRows(files, settings) → [{bank, bankId, account, no, kind, ccy, opening, inAmt, outAmt, closing, count, status:'ok'|'bad'|'balance', issue, file, asOf:iso, month:'YYYY-MM', rows}]   // asOf (截止日) = the statement's closing date; rows = the account's
+CC.deposit.balanceRows(files, settings) → [{bank, bankId, account, defaultName, nameKey, no, kind, ccy, opening, inAmt, outAmt, closing, count, status:'ok'|'bad'|'balance', issue, file, asOf:iso, month:'YYYY-MM', rows}]   // asOf (截止日) = the statement's closing date; rows = the account's
 CC.deposit.txRows(lines) → [{bank, bankId, account, ccy, date, desc, note, inAmt|null, outAmt|null, balance, status, file}]   // 依交易明細: the rows of those lines, in order; an empty desc of a bank in D.IMAGE_DESC (中信: 摘要 is a picture, OCR not done) says so
 CC.deposit.ocrDesc(text, row) → string   // OCR text of a row's 摘要 picture without the memo digits read along with it (row.note set)
 // the same account in two statements (bank, currency, sameNo) is one line: the one with transactions wins; two different closing balances make it 'bad'
