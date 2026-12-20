@@ -34,7 +34,7 @@ CI（`.github/workflows/pages.yml`）只跑合成資料的測試（`banks`、`ba
 | `settings` | 設定的載入儲存、從帳本學分類的錯誤處理與衝突、設定 JSON 的匯出入、合併與防污染 |
 | `export` | xlsx 可用 ExcelJS 讀回、TSV 欄位與公式字元防護、存檔；有 `帳本.xlsx` 時，複製固定／浮動／收入／轉帳的欄位與帳本表頭（第 1 列）逐欄相同（共用準備在 `logic_common.cjs`） |
 | `fold` | 步驟何時自動收合、手動選擇何時保留 |
-| `payslip` | 合成的代碼式、HTML、一般格式薪資單與 MIME 解碼；合成活頁簿的「轉帳」學習；真實 `.eml` 核對不出警告，搭配 `帳本.xlsx` 時分類與工作表正確 |
+| `payslip` | 合成的代碼式、HTML、一般格式薪資單與 MIME 解碼；合成帳本的「轉帳」學習；真實 `.eml` 核對不出警告，搭配 `帳本.xlsx` 時分類與工作表正確 |
 | `deposit` | 合成帳戶：月初＋存入−支出＝月底與逐筆餘額、只有餘額的帳戶不核對、轉成轉帳列與帳戶餘額、匯出欄位 |
 | `dep_<銀行>` | 各家存款對帳單解析器的合成版面 |
 | `card_golden` | 信用卡黃金範本：`pdf/` 的每份帳單重新解析，偵測到的銀行、結帳日、上期、本期、繳款截止日、警告與每一列（OCR 銀行只記哪幾列要 OCR）都和 `expected_card.json` 一致，而且核對通過；輸出只能有 SPEC 的 `Statement0` 列出的欄位；不依賴 Python 版 |
@@ -52,11 +52,11 @@ CI（`.github/workflows/pages.yml`）只跑合成資料的測試（`banks`、`ba
 | `pdf/*.pdf` | 解密後的信用卡帳單，每家銀行一份（BOT、CATHAY、CTBC、FIRST、FUBON、MEGA、TCB、TSB）；`banks`、`classify` 只讀 `expected.json` 列出的那 7 份，`card_golden`、`e2e` 讀全部、對照 `expected_card.json` |
 | `expected_card.json` | `pdf/` 驗證過的解析結果；`node test/card_golden.test.cjs --update` 產生（每份都要認得出銀行、核對通過才會寫入），繳款截止日與 `expected_due.json` 一致 |
 | `expected.json` | Python 版的參考結果（每份檔案的原始列與最終輸出）；用 `bash scripts/py.sh scripts/make_expected.py [convert.py 路徑]` 產生，JS 版必須逐筆一致 |
-| `分類參考.xlsx` | 你的活頁簿（「固定」「浮動」或「Spend2」「Spend1」），用來學「摘要 → 類型」；可以是 `帳本.xlsx` 的複本。學到的筆數（47 筆、0 個衝突）只在搭配產生 `expected.json` 的那份活頁簿時檢查 |
+| `分類參考.xlsx` | 你的帳本（「固定」「浮動」或「Spend2」「Spend1」），用來學「摘要 → 類型」；可以是 `帳本.xlsx` 的複本。學到的筆數（47 筆、0 個衝突）只在搭配產生 `expected.json` 的那份帳本時檢查 |
 | `personal-settings.json` | 在網頁「設定 → 匯出設定 JSON」存下的個人設定，比對 `expected.json` 前先匯入（選用） |
 | `convert_reference.py` | 套用你個人卡名與規則的 Python 版（選用） |
 | `薪給/*.eml` | 你的薪資單信件（選用；搭配 `帳本.xlsx` 會再檢查分類） |
-| `帳本.xlsx` | 含「收入」「轉帳」工作表的活頁簿，給薪資單測試用（選用） |
+| `帳本.xlsx` | 含「收入」「轉帳」工作表的帳本，給薪資單測試用（選用） |
 | `2026 SavingBook v3.5a 優化版空白 v8.xlsm` | 實際使用的帳本格式（空白版），工作表 `Spend1`／`Spend2`／`Incomes`／`Bank` 對應程式的浮動／固定／收入／轉帳；欄位依它定義，目前沒有測試讀它；改動與效能紀錄見 [LEDGER.md](LEDGER.md)，改過的版本放旁邊（檔名加 `-rc1`） |
 | `expected_due.json` | 各帳單的繳款截止日，照紙本手填，例如 `{"TSB.pdf": "2026-11-02", "FUBON.pdf": null}`（`null` 是無需繳款；選用） |
 | `銀行對帳單/*.pdf` | 你平常放解密後存款對帳單的資料夾，測試不讀它（選用） |
