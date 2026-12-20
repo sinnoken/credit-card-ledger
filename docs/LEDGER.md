@@ -1,6 +1,6 @@
 # 記帳本（SavingBook xlsm）
 
-本程式輸出的「固定／浮動／收入／轉帳」要貼進的 Excel 活頁簿：`2026 SavingBook v3.5a 優化版空白 v8.xlsm`（空白範本，放在 `web/test/fixtures/`，不進版控）。這份文件記錄它的結構、效能量測、rc1 的改動與重現方法。網頁複製欄位與帳本表頭的對照由 `logic.test.cjs` 檢查（見 [TESTING.md](TESTING.md)）。
+本程式輸出的「固定／浮動／收入／轉帳」要貼進的 Excel 活頁簿：`2026 SavingBook v3.5a 優化版空白 v8.xlsm`（空白範本，放在 `web/test/fixtures/`，不進版控）。這份文件記錄它的結構、效能量測、rc1 的改動與重現方法。網頁複製欄位與帳本表頭的對照由 `export.test.cjs` 檢查（見 [TESTING.md](TESTING.md)）。
 
 ## 結構
 

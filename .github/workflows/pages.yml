@@ -58,7 +58,10 @@ jobs:
           node test/card_mega.test.cjs
           node test/card_tcb.test.cjs
           node test/card_tsb.test.cjs
-          node test/logic.test.cjs
+          node test/classify.test.cjs
+          node test/settings.test.cjs
+          node test/export.test.cjs
+          node test/fold.test.cjs
           node test/payslip.test.cjs
           node test/deposit.test.cjs
           node test/dep_bot.test.cjs
