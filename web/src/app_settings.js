@@ -28,7 +28,7 @@
     const done = [];
     for (const l of balanceLines()) {
       // one account printed masked one month and in full another: one row (they share a name once one is given)
-      if (seen.has(l.nameKey) || done.some((d) => d.bankId === l.bankId && d.ccy === l.ccy && CC.deposit.sameNo(d.no, l.no))) continue;
+      if (seen.has(l.nameKey) || (!names[l.nameKey] && done.some((d) => d.bankId === l.bankId && d.ccy === l.ccy && CC.deposit.sameNo(d.no, l.no)))) continue;
       seen.add(l.nameKey); done.push(l);
       rows.push({ key: l.nameKey, bank: l.bank, no: l.no + (l.ccy !== CC.deposit.TWD ? " " + l.ccy : ""), value: names[l.nameKey] || "", def: l.defaultName });
     }
