@@ -49,7 +49,7 @@ CI（`.github/workflows/pages.yml`）只跑合成資料的測試（`banks`、`ba
 
 | 檔案 | 內容 |
 | --- | --- |
-| `pdf/*.pdf` | 解密後的信用卡帳單，每家銀行一份（BOT、CATHAY、CTBC、FIRST、FUBON、MEGA、TCB、TSB）；`banks`、`classify`、`e2e` 只讀 `expected.json` 列出的那 7 份 |
+| `pdf/*.pdf` | 解密後的信用卡帳單，每家銀行一份（BOT、CATHAY、CTBC、FIRST、FUBON、MEGA、TCB、TSB）；`banks`、`classify` 只讀 `expected.json` 列出的那 7 份，`card_golden`、`e2e` 讀全部、對照 `expected_card.json` |
 | `expected_card.json` | `pdf/` 驗證過的解析結果；`node test/card_golden.test.cjs --update` 產生（每份都要認得出銀行、核對通過才會寫入），繳款截止日與 `expected_due.json` 一致 |
 | `expected.json` | Python 版的參考結果（每份檔案的原始列與最終輸出）；用 `bash scripts/py.sh scripts/make_expected.py [convert.py 路徑]` 產生，JS 版必須逐筆一致 |
 | `分類參考.xlsx` | 你的活頁簿（「固定」「浮動」或「Spend2」「Spend1」），用來學「摘要 → 類型」；可以是 `帳本.xlsx` 的複本。學到的筆數（47 筆、0 個衝突）只在搭配產生 `expected.json` 的那份活頁簿時檢查 |
