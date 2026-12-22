@@ -14,3 +14,5 @@
 | [TESTING.md](TESTING.md) | 測試指令、各測試驗收項目、私人 fixtures 與範本 |
 | [../python/使用說明.txt](../python/使用說明.txt) | Python 命令列版的用法 |
 | [../THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) | 第三方元件授權 |
+| [../LICENSE](../LICENSE) | 本專案的授權（MIT） |
+| [../SECURITY.md](../SECURITY.md) | 安全問題的回報方式 |
