@@ -20,7 +20,7 @@ bash scripts/py.sh build.py && node test/e2e.test.cjs   # 整頁流程（Playwri
 node test/pages.test.cjs        # dist/site 以一般網站方式執行（無 claude.ai 功能、瀏覽器下載）
 ```
 
-CI（`.github/workflows/pages.yml`）只跑合成資料的測試（`banks`、`banks_edge`、`classify`、`settings`、`export`、`fold`、`payslip`、`deposit`、`dep_<銀行>`）。
+CI（`.github/workflows/pages.yml`）自動跑 `test/*.test.cjs` 裡所有合成資料的測試：排除用 Playwright 開瀏覽器的（`e2e`、`pages`、`ocr`）和黃金範本（`*_golden`，要私人資料）。新增的合成測試不用改 CI。
 
 `ocr`、`e2e`、`pages` 需要 Playwright 與 Chromium（`npm i -g playwright`、`npx playwright install chromium`）。套件裝在全域時，先設 `NODE_PATH="$(npm root -g)"`，測試裡的 `require('playwright')` 才找得到。
 

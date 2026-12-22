@@ -45,35 +45,13 @@ jobs:
       - name: Build
         run: python3 build.py
 
-      # Synthetic tests only: real statements are never in the repo, so fixture tests SKIP here.
+      # Every node test except the Playwright ones (browser) and the goldens (private fixtures, never in the repo),
+      # so a new synthetic test runs here without editing this list.
       - name: Test
         run: |
-          node test/banks.test.cjs
-          node test/banks_edge.test.cjs
-          node test/bank_cathay.test.cjs
-          node test/card_bot.test.cjs
-          node test/card_ctbc.test.cjs
-          node test/card_first.test.cjs
-          node test/card_fubon.test.cjs
-          node test/card_mega.test.cjs
-          node test/card_tcb.test.cjs
-          node test/card_tsb.test.cjs
-          node test/classify.test.cjs
-          node test/settings.test.cjs
-          node test/export.test.cjs
-          node test/fold.test.cjs
-          node test/payslip.test.cjs
-          node test/deposit.test.cjs
-          node test/dep_bot.test.cjs
-          node test/dep_ctbc.test.cjs
-          node test/dep_first.test.cjs
-          node test/dep_fubon.test.cjs
-          node test/dep_ktb.test.cjs
-          node test/dep_mega.test.cjs
-          node test/dep_tcb.test.cjs
-          node test/dep_tsb.test.cjs
-          node test/dep_nextbank.test.cjs
-          node test/dep_cathay.test.cjs
+          tests=$(grep -L "require('playwright')" test/*.test.cjs | grep -v _golden)
+          echo "$tests" | wc -l
+          for f in $tests; do echo "== $f"; node "$f"; done
 
       - uses: actions/configure-pages@v5
 
