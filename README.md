@@ -36,6 +36,7 @@
 
 完整索引見 [docs/README.md](docs/README.md)。
 
-## 第三方元件
+## 授權與安全
 
-見 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+- 本專案以 [MIT](LICENSE) 授權；第三方元件的授權見 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+- 發現安全問題請依 [SECURITY.md](SECURITY.md) 私下回報。
