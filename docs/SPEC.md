@@ -1,7 +1,7 @@
 # 模組介面約定（module contract）
 
 Goal: a single-page app (published as a claude.ai Artifact) that turns credit-card PDF statements into rows
-for the user's Excel workbook. Port of the validated Python tool `../python/convert.py` (a private copy with personal settings may live at `web/test/fixtures/convert_reference.py`, gitignored).
+for the user's Excel workbook.
 All processing in the browser; PDFs and passwords never leave the tab.
 
 ## Layout
@@ -66,13 +66,12 @@ Row0 = { date:iso|null, post:iso|null, desc:string, amount:number, last4:string,
 ids/names/cards (neutral default card names; users rename cards in 設定 or their settings JSON):
 fubon 台北富邦 台北富邦信用卡 · ctbc 中國信託 中國信託信用卡 · mega 兆豐 兆豐信用卡 · tsb 台新 台新信用卡 ·
 first 第一銀行 第一銀行信用卡 · tcb 合作金庫 合庫信用卡 · bot 臺灣銀行 臺銀信用卡 · cathay 國泰世華 國泰世華信用卡
-(cathay has no Python counterpart; keys `國泰世華信用卡費`,`小樹點(信用卡)`).
-Python detection keys: tcb `tcb-bank.com.tw`,`2227-3131` · ctbc `ctbc.tw`,`2745-8080` · bot `ecard.bot.com.tw`,`2182-1901` ·
+Detection keys: cathay `國泰世華信用卡費`,`小樹點(信用卡)` · tcb `tcb-bank.com.tw`,`2227-3131` · ctbc `ctbc.tw`,`2745-8080` · bot `ecard.bot.com.tw`,`2182-1901` ·
 tsb `taishinbank.com.tw`,`2655-3355` · first `firstbank.com.tw`,`2173-2999` · fubon `fubon.com`,`8751-1313` ·
-mega `megabank.com.tw`,`(02)89820000`,`8982-0000`. pdf.js text differs from pdfplumber — verify against fixtures;
+mega `megabank.com.tw`,`(02)89820000`,`8982-0000`. verify keys against the fixtures;
 合庫's text layer is mostly '?' so use `read.swapped` + digits that survive (e.g. a phone number) or another robust signal.
 Missing totals → throw Error('找不到上期／本期總額（可能改版）').
-`row.date` = consumption date, falls back to post date (as Python `row()` does).
+`row.date` = consumption date, falls back to post date.
 
 ## ocr.js
 ```
@@ -107,25 +106,25 @@ CC.settings.learn(s, desc, type) → s             // the "套用到同摘要" a
 CC.settings.applyWorkbook(s, res) → s            // adds res.learned as src:'workbook'; never overwrites a src:'manual' entry;
 CC.classify.isPayment(desc, amount) ; kind(desc, amount) → 'payment'|'reward'|'fee'|'purchase'
 CC.classify.fixOcr(desc, s) → {desc, matched}    // closest learned desc with difflib-ratio ≥ 0.85
-CC.classify.classify(desc, card, s, prevType) → {type, guess}      // same order as Python classify()
+CC.classify.classify(desc, card, s, prevType) → {type, guess}      // order: ARCHITECTURE.md 分類順序
 CC.classify.sheetOf(type, s) → '固定'|'浮動'
-CC.classify.process(st, bank, s, file) → OutRow[]  // Python main loop: skip payments, card name, fixOcr for OCR rows,
+CC.classify.process(st, bank, s, file) → OutRow[]  // per row: skip payments, card name, fixOcr for OCR rows,
 OutRow = { id, file, bank:bankId, sheet, date, type, desc, descRaw, card, inst, amount:int, kind,
            guess:bool, ocr:bool, confirmed:false, crop:null }
            // kind: classify.kind() for statements; 'income' | 'deduct' for payslip rows (sheet 收入 | 固定/浮動 | 轉帳)
-CC.reconcile(st) → { total, expect, ok }           // total = Σ all rows incl. payments; expect = cur - prev; |Δ|<0.01
+CC.reconcile(st) → { total, expect, ok }           // total = Σ all rows incl. payments; expect = cur - prev; |Δ|<0.005
 CC.exporter.toTSV(rows) → string                   // header 日期 消費類型 摘要 消費方式 分期數 金額; date yyyy/m/d
-CC.exporter.toXlsx(rows, checks) → Promise<ArrayBuffer>  // sheets 固定, 浮動, 核對結果 like convert.py, then 繳費 (fills, widths, numFmt),
+CC.exporter.toXlsx(rows, checks) → Promise<ArrayBuffer>  // sheets 固定, 浮動, 核對結果, then 繳費 (fills, widths, numFmt),
 CC.exporter.payRows(checks) → [{card, due, method, amount}]  // statements with cur > 0 and kind ≠ 'payslip', by due then card
 CC.exporter.payTSV(checks) → string                // header 信用卡名稱 日期 摘要 繳款方式 還款金額 (same columns as 繳費)
 CC.exporter.incomeTSV(rows) → string              // 收入 rows; header 日期 收入類型 摘要 收入形式 金額 (複製收入)
 CC.exporter.bankTSV(rows) → string                // 轉帳 rows; 帳戶名稱=card, 存/提/轉=轉帳, 轉入銀行=type, 手續費 empty (複製轉帳)
 CC.exporter.save(filename, arrayBuffer) → Promise<'saved'>   // via downloads capability; rejects {code}
 ```
-`checks` row: `{file, bank, closing, prev, cur, total, expect, ok, count, error?, due?, card?, kind?}` (kind 'payslip' | 'statement'). 核對結果 has one column more
-than convert.py: 繳款截止日 last (`CC.exporter.dueOf(cur, due)`: 無需繳款 when cur ≤ 0, else the date or empty).
-Python ratio = difflib.SequenceMatcher(None, a, b).ratio() on norm() keys — reproduce it (Ratcliff/Obershelp
-with autojunk=false is fine for these short strings).
+`checks` row: `{file, bank, closing, prev, cur, total, expect, ok, count, error?, due?, card?, kind?}` (kind 'payslip' | 'statement'). 核對結果 ends with
+繳款截止日 (`CC.exporter.dueOf(cur, due)`: 無需繳款 when cur ≤ 0, else the date or empty).
+Similarity ratio = Python difflib.SequenceMatcher(None, a, b).ratio() on norm() keys (Ratcliff/Obershelp;
+autojunk=false is fine for these short strings).
 
 ## payslip.js
 No employer names in code; settings.payslip maps keywords → company / account.

@@ -10,14 +10,11 @@ const CC = require('./node_env.cjs')(['core.js', 's2t.js', 'ocr.js', 'settings.j
 const S = CC.settings, C = CC.classify;
 
 const { FIX, need } = require('./private.cjs');
-// Private fixtures (gitignored): the Python reference output, the owner's workbook and settings JSON.
-const HAVE_EXP = need(['expected.json', '分類參考.xlsx'], 'process() vs expected.json (Python reference)');
-const HAVE_WB = HAVE_EXP || need(['分類參考.xlsx'], 'importWorkbook on the owner workbook');
+// Private fixtures (gitignored): the owner's workbook and settings JSON.
+const HAVE_WB = need(['分類參考.xlsx'], 'importWorkbook on the owner workbook');
 const PERSONAL = path.join(FIX, 'personal-settings.json');
-const expected = HAVE_EXP ? JSON.parse(fs.readFileSync(path.join(FIX, 'expected.json'), 'utf8')) : {};
 const BANK_ID = { 台北富邦: 'fubon', 中國信託: 'ctbc', 兆豐: 'mega', 台新: 'tsb', 第一銀行: 'first', 合作金庫: 'tcb', 臺灣銀行: 'bot' };
 const BANK_NAME = Object.fromEntries(Object.entries(BANK_ID).map(([n, id]) => [id, n]));
-const KEYS = ['sheet', 'date', 'type', 'desc', 'card', 'amount', 'guess', 'ocr'];
 const toAB = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
 
 function runner() {
@@ -52,29 +49,24 @@ const synth = [
   ] } },
 ];
 
-/** The settings the Python comparison runs with: the owner's personal settings (when present) + the owner's workbook. */
+/** The owner's settings: personal settings JSON (when present) + what the owner's workbook teaches. */
 async function ownerSettings() {
   let sx = S.defaults(), wbRes = null;
   if (fs.existsSync(PERSONAL)) sx = S.importJSON(fs.readFileSync(PERSONAL, 'utf8'));
-  sx.dateMode = '帳單日'; // the Python reference writes the closing date
+  sx.dateMode = '帳單日';
   if (HAVE_WB) { wbRes = await S.importWorkbook(toAB(fs.readFileSync(path.join(FIX, '分類參考.xlsx')))); S.applyWorkbook(sx, wbRes); }
   return { sx, wbRes };
 }
 
-/** Rows and check lines for the export tests: the Python reference set when present, else the synthetic statements. */
-async function exportRows() {
+/** Rows and check lines for the export tests, from the synthetic statements. */
+function exportRows() {
   const allRows = [], checks = [];
-  const add = (file, bank, st, s) => {
-    const out = C.process(st, bank, s, file), rc = CC.reconcile(st);
+  for (const { file, bank, st } of synth) {
+    const out = C.process(st, bank, su, file), rc = CC.reconcile(st);
     allRows.push(...out);
     checks.push({ file, bank, closing: st.closing, prev: st.prev, cur: st.cur, total: rc.total, expect: rc.expect, ok: rc.ok, count: out.length });
-  };
-  if (HAVE_EXP) {
-    const { sx } = await ownerSettings();
-    for (const [file, v] of Object.entries(expected))
-      add(file, BANK_ID[v.bank], { closing: v.closing, prev: v.prev, cur: v.cur, rows: v.rows.map((r) => ({ ...r, ocr: r.ocr ? { page: 1, y: 0, x0: 0, x1: 0 } : null })) }, sx);
-  } else for (const { file, bank, st } of synth) add(file, bank, st, su);
+  }
   return { allRows, checks };
 }
 
-module.exports = { CC, S, C, FIX, need, HAVE_EXP, HAVE_WB, PERSONAL, expected, BANK_ID, BANK_NAME, KEYS, toAB, runner, su, synth, ownerSettings, exportRows };
+module.exports = { CC, S, C, FIX, need, HAVE_WB, PERSONAL, BANK_ID, BANK_NAME, toAB, runner, su, synth, ownerSettings, exportRows };

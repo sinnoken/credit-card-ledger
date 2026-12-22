@@ -1,5 +1,5 @@
 /* banks.js — credit-card statements: shared helpers, finish(), the registry and detect
- * Port of parse_* / BANKS / detect in convert_reference.py, re-derived for the pdf.js text layer
+ * Built on the pdf.js text layer
  * (CC.pdf.read / CC.pdf.lines). Classic script; attaches CC.banks. Needs core.js loaded first.
  *
  * Each bank's parser is card_<id>.js and registers itself (CC.banks.register); build.py loads them after this file.
@@ -22,7 +22,7 @@
   const firstMd = (segs) => { for (const s of segs) if (U.MD_RE.test(s.t)) return s.t; return null; };
   const joinT = (segs) => segs.map((s) => s.t).join(" ");
 
-  /** Python row(): date falls back to post date; desc trimmed. */
+  /** date falls back to post date; desc trimmed. */
   const row = (date, post, desc, amount, last4 = "", ocr = null) =>
     ({ date: date || post || null, post: post || null, desc: String(desc || "").trim(), amount, last4: last4 || "", ocr });
 

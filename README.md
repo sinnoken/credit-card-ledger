@@ -17,9 +17,9 @@
 
 每月使用的 3 個步驟、個人化與設定備份，見 [docs/USAGE.md](docs/USAGE.md)。
 
-## 架設、部署與 Python 版
+## 架設與部署
 
-自己建置、部署到 GitHub Pages，以及最早的 Python 命令列版，見 [docs/DEVELOP.md](docs/DEVELOP.md)。
+自己建置、部署到 GitHub Pages，見 [docs/DEVELOP.md](docs/DEVELOP.md)。
 
 ## 測試
 
@@ -32,7 +32,7 @@
 - [docs/SPEC.md](docs/SPEC.md)：各模組的介面約定
 - [docs/TESTING.md](docs/TESTING.md)：測試與私人 fixtures
 - [docs/USAGE.md](docs/USAGE.md)：每月使用、個人化與設定備份
-- [docs/DEVELOP.md](docs/DEVELOP.md)：架設、部署與 Python 版
+- [docs/DEVELOP.md](docs/DEVELOP.md)：架設與部署
 
 完整索引見 [docs/README.md](docs/README.md)。
 

@@ -47,13 +47,13 @@ const amounts = (st) => st.rows.map((r) => r.amount);
 async function tcbFixtureCases() {
   const base = await readFixture('TCB.pdf');
   const real = tcb.parse(clone(base));
-  const exp = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/expected.json'), 'utf8'))['TCB.pdf'];
+  const exp = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/expected_card.json'), 'utf8'))['TCB.pdf'];
 
   eq([real.prev, real.cur, amounts(real), real.warn], [exp.prev, exp.cur, exp.rows.map((r) => r.amount), undefined], 'tcb fixture');
   eq(real.rows.map((r) => r.post), exp.rows.map((r) => r.post), 'tcb fixture: post dates read whole');
 
   // The fixture's 8 amount lines, top to bottom: 上期 total, payment, 3 purchases, subtotal, adjustment,
-  // 本期 total (taken from expected.json, so no statement amounts live in this file).
+  // 本期 total (taken from expected_card.json, so no statement amounts live in this file).
   const xr = exp.rows.map((r) => r.amount);
   ok(xr.length === 5, 'tcb fixture layout: payment, 3 purchases, adjustment');
   const ORIG = [exp.prev, xr[0], xr[1], xr[2], xr[3], xr[1] + xr[2] + xr[3], xr[4], exp.cur];
@@ -133,7 +133,7 @@ async function tcbFixtureCases() {
 
 (async () => {
   let st;
-  if (need(['expected.json', 'pdf/TCB.pdf'], 'banks_edge: 合作金庫 cases built from the real TCB.pdf')) await tcbFixtureCases();
+  if (need(['expected_card.json', 'pdf/TCB.pdf'], 'banks_edge: 合作金庫 cases built from the real TCB.pdf')) await tcbFixtureCases();
 
   /* ---------- 合作金庫: 本期應繳 line whose 說明 holds stray digits ----------
    * Regression: the closing total line reads '…5…6… 315' in the text layer. The two stray digits survive the

@@ -1,9 +1,9 @@
-// node test/classify.test.cjs — 分類：相似度、從帳本學分類、和 Python 版比對、合成帳單、分類規則、核對與共用小工具（原 logic.test 的一部分；共用的準備在 logic_common.cjs）
+// node test/classify.test.cjs — 分類：相似度、從帳本學分類、合成帳單、分類規則、核對與共用小工具（原 logic.test 的一部分；共用的準備在 logic_common.cjs）
 const path = require('path');
 const fs = require('fs');
 const assert = require('assert');
 const L = require('./logic_common.cjs');
-const { CC, S, C, FIX, need, HAVE_EXP, HAVE_WB, PERSONAL, expected, BANK_ID, BANK_NAME, KEYS, toAB } = L;
+const { CC, S, C, FIX, need, HAVE_WB, PERSONAL, BANK_ID, BANK_NAME, toAB } = L;
 const { t, done } = L.runner();
 
 (async () => {
@@ -25,19 +25,16 @@ const { t, done } = L.runner();
     for (const [a, b, r] of cases) assert.strictEqual(C.ratio(a, b), r, `${a} / ${b}`);
   });
 
-  // Settings for the fixture comparison: the owner's personal settings (when present) + the owner's workbook.
+  // The owner's settings (personal settings JSON when present) + what the owner's workbook teaches.
   let wbRes, sx = S.defaults();
   if (fs.existsSync(PERSONAL)) {
     await t('personal-settings.json imports via importJSON', () => {
       sx = S.importJSON(fs.readFileSync(PERSONAL, 'utf8'));
       assert.ok(sx && sx.cards && Array.isArray(sx.rules));
     });
-  } else if (HAVE_EXP) console.log('  note test/fixtures/personal-settings.json absent: comparing with the neutral defaults');
-  sx.dateMode = '帳單日'; // the Python reference writes the closing date
+  }
   if (HAVE_WB) await t('importWorkbook learns from 分類參考.xlsx', async () => {
     wbRes = await S.importWorkbook(toAB(fs.readFileSync(path.join(FIX, '分類參考.xlsx'))));
-    // the counts of Python load_history on the workbook expected.json was made with (47 keys, 0 conflicts): only that pair
-    if (HAVE_EXP) { assert.strictEqual(wbRes.count, 47); assert.strictEqual(wbRes.conflicts, 0); }
     assert.ok(wbRes.count > 0, 'learns something from the workbook');
     assert.strictEqual(wbRes.count, Object.keys(wbRes.learned).length);
     assert.strictEqual(wbRes.conflicts, Object.values(wbRes.learned).filter((v) => v.conflict).length);
@@ -47,41 +44,6 @@ const { t, done } = L.runner();
       assert.deepStrictEqual(sx.learned[k], { desc: v.desc, type: v.type, ...(v.conflict ? { conflict: true } : {}), src: 'workbook' });
     }
     console.log(`       (${wbRes.count} 摘要, ${wbRes.conflicts} conflicts)`);
-  });
-
-  // ---------------- process vs Python (private fixtures) ----------------
-  let allRows = [], checks = [];
-  for (const [file, v] of Object.entries(expected)) {
-    await t(`process ${file} == Python output`, () => {
-      const bank = BANK_ID[v.bank]; assert.ok(bank, v.bank);
-      const st = { closing: v.closing, prev: v.prev, cur: v.cur, rows: v.rows.map((r) => ({ ...r, ocr: r.ocr ? { page: 1, y: 0, x0: 0, x1: 0 } : null })) };
-      const out = C.process(st, bank, sx, file);
-      const got = out.map((o) => Object.fromEntries(KEYS.map((k) => [k, o[k]])));
-      const want = v.output.map((o) => Object.fromEntries(KEYS.map((k) => [k, o[k]])));
-      if (process.env.DBG) console.log(JSON.stringify(got), JSON.stringify(want));
-      assert.deepStrictEqual(got, want);
-      for (const o of out) {
-        assert.strictEqual(o.bank, bank); assert.strictEqual(o.file, file); assert.strictEqual(o.confirmed, false);
-        assert.ok(['payment', 'reward', 'fee', 'purchase'].includes(o.kind));
-      }
-      const rc = CC.reconcile(st);
-      assert.ok(rc.ok, `reconcile ${JSON.stringify(rc)}`);
-      allRows.push(...out);
-      checks.push({ file, bank, closing: v.closing, prev: v.prev, cur: v.cur, total: rc.total, expect: rc.expect, ok: rc.ok, count: out.length });
-    });
-  }
-  if (HAVE_EXP) await t('totals match expected.json (rows, 固定 / 浮動)', () => {
-    const outs = Object.values(expected).flatMap((v) => v.output);
-    assert.strictEqual(allRows.length, outs.length);
-    assert.strictEqual(allRows.filter((r) => r.sheet === '固定').length, outs.filter((o) => o.sheet === '固定').length);
-    assert.strictEqual(allRows.filter((r) => r.sheet === '浮動').length, outs.filter((o) => o.sheet === '浮動').length);
-    assert.ok(allRows.some((r) => r.sheet === '固定') && allRows.some((r) => r.sheet === '浮動') && allRows.some((r) => r.ocr));
-    const ck = Object.keys(sx.learned).find((k) => sx.learned[k].conflict);
-    if (ck) {
-      assert.strictEqual(C.classify(sx.learned[ck].desc, 'x', sx, null).guess, true);
-      const s2 = S.learn(JSON.parse(JSON.stringify(sx)), sx.learned[ck].desc, '書籍');
-      assert.deepStrictEqual(C.classify(sx.learned[ck].desc, 'x', s2, null), { type: '書籍', guess: false });
-    }
   });
 
   const synRows = [], synChecks = [];

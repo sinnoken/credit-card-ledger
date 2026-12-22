@@ -1,5 +1,5 @@
 /* export.js — CC.exporter
- * TSV for clipboard, xlsx (固定 / 浮動 / 核對結果) like convert_reference.py plus 繳費, 收入 and 轉帳 (payslips), save via downloads capability.
+ * TSV for clipboard, xlsx (固定 / 浮動 / 核對結果 / 繳費 / 收入 / 轉帳), save via downloads capability.
  * ExcelJS is referenced lazily as globalThis.ExcelJS.
  */
 (function (g) {
@@ -78,7 +78,7 @@
     return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null;
   };
 
-  /** Sort like convert.py: (card, date or date.min), stable. */
+  /** Sort by (card, date or date.min), stable. */
   E.sortRows = (rows) =>
     rows.slice().sort((a, b) => {
       const ca = a.card || "", cb = b.card || "";

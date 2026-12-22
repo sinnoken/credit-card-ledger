@@ -8,10 +8,6 @@
 web/test/fixtures/
 personal-settings*.json
 cc-settings*.json
-python/decrypted/
-python/output/
-python/分類參考.xlsx
-python/活頁簿*.xlsx
 # Test screenshots show real statement rows
 web/test/out/
 

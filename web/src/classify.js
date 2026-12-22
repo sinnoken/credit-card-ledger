@@ -1,5 +1,5 @@
 /* classify.js — CC.classify, CC.reconcile
- * Faithful port of classify()/fix_ocr()/is_payment() and the main loop of convert_reference.py.
+ * Classification (order in ARCHITECTURE.md), OCR fixes, payment detection and the per-statement loop.
  */
 (function (g) {
   "use strict";
@@ -137,7 +137,7 @@
   };
 
   /**
-   * Python main loop for one statement. st = Statement0, bank = bank id or bank object.
+   * The loop for one statement. st = Statement0, bank = bank id or bank object.
    * Re-run after OCR has filled row descs (prevType threading spans the whole statement).
    */
   C.process = (st, bank, s, file) => {

@@ -1,5 +1,5 @@
 /* settings.js — CC.settings
- * Defaults ported from convert_reference.py (+ 分類參考.xlsx 工作表1), persistence, JSON import/export,
+ * Defaults (types from 分類參考.xlsx 工作表1), persistence, JSON import/export,
  * learning 摘要→類型 from the user's workbook (ExcelJS, referenced lazily via globalThis.ExcelJS).
  */
 (function (g) {

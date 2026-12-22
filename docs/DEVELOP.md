@@ -1,4 +1,4 @@
-# 架設、部署與 Python 版
+# 架設與部署
 
 ## 自己架設或開發
 
@@ -27,11 +27,3 @@ bash scripts/py.sh build.py        # 產生 dist/index.html 與要一起發佈�
 2. 到 **Actions** 分頁，等「Deploy to GitHub Pages」跑完（約 2 分鐘），網址會顯示在該次執行的 deploy 步驟
 
 若是 Private repo，GitHub Pages 需要付費方案；免費帳號請把 repo 設為 Public。
-
-## Python 版
-
-`python/` 是最早的命令列版本（Windows），與網頁版結果一致，也是網頁版的參考實作。差別是 Python 版不讀繳款截止日，「核對結果」少最後一欄，也沒有「繳費」表，不處理薪資單：
-
-- `decrypt_pdf.ps1`：用 qpdf 批次解密，執行時才輸入密碼，不會存檔
-- `convert.py`：轉換並輸出 Excel
-- 用法見 [`python/使用說明.txt`](../python/使用說明.txt)

@@ -11,6 +11,4 @@
 
 `web/src/s2t.js`（OCR 讀出的簡體字轉繁體）是由 [OpenCC](https://github.com/BYVoid/OpenCC) 的 `STCharacters.txt`、`TWVariants.txt` 產生的字表（Apache-2.0），放在本 repo 裡；產生方式見 `web/scripts/make_s2t.py`。
 
-Python 版使用 pdfplumber（MIT）、pypdfium2（Apache-2.0 / BSD-3-Clause）、openpyxl（MIT）、rapidocr-onnxruntime（Apache-2.0）；解密腳本使用 [qpdf](https://github.com/qpdf/qpdf)（Apache-2.0），需另外安裝。
-
 散布 `dist/`（含模型與 WASM）時，請一併保留上述授權聲明。

@@ -3,7 +3,7 @@ const path = require('path');
 const fs = require('fs');
 const assert = require('assert');
 const L = require('./logic_common.cjs');
-const { CC, S, C, FIX, need, HAVE_EXP, HAVE_WB, PERSONAL, expected, BANK_ID, BANK_NAME, KEYS, toAB } = L;
+const { CC, S, C, FIX, need, HAVE_WB, PERSONAL, BANK_ID, BANK_NAME, toAB } = L;
 const { t, done } = L.runner();
 
 (async () => {
