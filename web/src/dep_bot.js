@@ -12,16 +12,11 @@
   const U = CC.util;
 
   const nows = U.nows;
-  const DATE_RE = /^(\d{4})\/(\d{2})\/(\d{2})$/;
   const D8_RE = /^(\d{4})(\d{2})(\d{2})$/;
   const AMT_RE = /^-?[\d,]+\.\d+$/;
   const ACCT_RE = /^\d{3,}\*+\d+$|^\d{9,}$/;
 
-  const CCY = {
-    新臺幣: "TWD", 新台幣: "TWD", 美金: "USD", 美元: "USD", 澳幣: "AUD", 澳元: "AUD", 南非幣: "ZAR", 南非鍰: "ZAR",
-    日圓: "JPY", 日幣: "JPY", 歐元: "EUR", 港幣: "HKD", 人民幣: "CNY", 英鎊: "GBP", 加幣: "CAD", 加拿大幣: "CAD",
-    紐幣: "NZD", 紐西蘭幣: "NZD", 新加坡幣: "SGD", 瑞士法郎: "CHF", 泰銖: "THB",
-  };
+  const CCY = CC.deposit.CCY;
   const ccyOf = (s) => CCY[nows(s)] || nows(s);
 
   /** 去掉佔位符：含 @ 的純英文片段，緊接其後的英文字（@ E day）與 $A1 / $B1 這種開頭標記。 */
@@ -53,7 +48,6 @@
     return rows.sort((a, b) => a.y - b.y);
   };
   const iso8 = (s) => { const m = D8_RE.exec(s); return m ? U.iso(+m[1], +m[2], +m[3]) : null; };
-  const isoSl = (s) => { const m = DATE_RE.exec(s); return m ? U.iso(+m[1], +m[2], +m[3]) : null; };
   const num = (s) => U.toNum(s);
 
   /** 標題決定文件型態。 */
@@ -70,7 +64,7 @@
     let best = null;
     for (const r of rows) {
       if (stopRe.test(r.key)) break;
-      for (const it of r.its) { const d = isoSl(it.s.trim()); if (d && (!best || d > best)) best = d; }
+      for (const it of r.its) { const d = U.ymd(it.s.trim()); if (d && (!best || d > best)) best = d; }
     }
     return best;
   };
@@ -111,7 +105,7 @@
         if (n) a.opening = num(n.s);
         continue;
       }
-      const d = DATE_RE.exec((r.its[0] ? r.its[0].s.trim().split(/\s+/)[0] : ""));
+      const d = U.YMD_RE.exec((r.its[0] ? r.its[0].s.trim().split(/\s+/)[0] : ""));
       if (!d) continue;
       const nums = r.its.filter((i) => AMT_RE.test(i.s.trim()));
       if (nums.length < 2) continue;
@@ -233,7 +227,7 @@
       const k = txt.findIndex((t) => /^\d{3,}\*+\d+$/.test(t));
       if (k < 1 || !txt[k + 1] || AMT_RE.test(txt[k + 1]) || !AMT_RE.test(txt[k + 2] || "")) continue;
       const a = { no: txt[k], kind: txt[k - 1], ccy: ccyOf(txt[k + 1]), opening: null, closing: num(txt[k + 2]), rows: [] };
-      const ds = txt.slice(k + 3).map(isoSl).filter(Boolean);
+      const ds = txt.slice(k + 3).map(U.ymd).filter(Boolean);
       if (ds.length >= 2) a.term = { start: ds[0], end: ds[1], rate: null };
       accounts.push(a);
     }

@@ -12,8 +12,7 @@
   const round2 = CC.util.round2;
   const ACCT_RE = /^\d[\d*]{5,}\d$/;
   const AMT_RE = U.AMT_RE;
-  const DATE_RE = /^(\d{4})\/(\d{2})\/(\d{2})$/;
-  const date = (s) => { const m = DATE_RE.exec(s); return m ? U.iso(+m[1], +m[2], +m[3]) : null; };
+  const date = U.ymd;
 
   function parseCathay(read) {
     const lines = [];

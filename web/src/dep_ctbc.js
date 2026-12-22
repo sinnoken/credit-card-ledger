@@ -10,14 +10,12 @@
   "use strict";
   const CC = g.CC, U = CC.util, P = CC.pdf;
 
-  const DATE_RE = /^(\d{4})\/(\d{2})\/(\d{2})$/;
   const ACCT_RE = /^\d[\d*]{5,}$/;
   const BAL_X1 = 480;   // 餘額欄右緣約 536，帳號列的上期餘額也在這一欄
   const SPLIT_X1 = 406; // 支出欄右緣約 371、存入欄約 442：中線以左是支出
   const DESC_X0 = 150, DESC_X1 = 330; // 摘要欄（圖片，右緣約 286）：日期右緣約 146 到支出欄左緣之間；7 位數的支出金額左緣約 337，不能收進來
   const FX = "外幣";
-  const isDate = (s) => DATE_RE.test(s);
-  const toIso = (s) => { const m = DATE_RE.exec(s); return m && U.iso(+m[1], +m[2], +m[3]); };
+  const isDate = (s) => U.YMD_RE.test(s);
   const isAmt = (s) => /^-?[\d,]+(\.\d+)?$/.test(s); // 透支的餘額帶負號
 
   function parseCtbcDeposit(read) {
@@ -29,7 +27,7 @@
       for (const L of P.lines(pg.items)) {
         const t = L.segs.map((s) => s.t);
         const dates = t.filter(isDate);
-        if (dates.length === 2 && t.length === 2) { period = toIso(dates[1]); continue; }       // 資料期間 起 迄
+        if (dates.length === 2 && t.length === 2) { period = U.ymd(dates[1]); continue; }       // 資料期間 起 迄
         if (t[0] === "F" && ACCT_RE.test(t[1] || "")) {                                          // 摘要列：帳號＋餘額
           const v = L.segs.slice(2).filter((s) => isAmt(s.t)).pop();
           if (v) { summary.set(t[1], U.toNum(v.t)); dec(t[1], v.t); }
@@ -44,7 +42,7 @@
           // 備註（例如轉帳對方的銀行代碼與帳號）夾在日期與金額之間，可能是純數字：金額與餘額取最後兩段
           const n = L.segs.length, amt = L.segs[n - 2], bal = L.segs[n - 1];
           if (!(cur && n >= 3 && isAmt(amt.t) && isAmt(bal.t) && bal.x1 > BAL_X1 && amt.x1 <= BAL_X1)) { unparsed.push(t[0]); continue; }
-          const date = toIso(t[0]);
+          const date = U.ymd(t[0]);
           if (!date) throw new Error("中信存款日期不合法：" + t[0]);
           const a = U.toNum(amt.t), out = amt.x1 < SPLIT_X1;
           dec(cur.no, amt.t); dec(cur.no, bal.t);

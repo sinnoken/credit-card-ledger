@@ -7,7 +7,7 @@
   const U = CC.util, P = CC.pdf;
   const nows = U.nows;
   const ACCT_RE = /^\d[\d*＊]{5,}\d$/;
-  const LOAN_RE = /貸|放款|透支|授信/;
+  const LOAN_RE = CC.deposit.LOAN_RE;
   const AMT_RE = U.AMT_RE;
 
   function parseTcb(read) {

@@ -16,6 +16,14 @@
   const keyText = (s) => String(s || "").replace(/\s+/g, "").toLowerCase();
 
   D.TWD = "TWD";
+  /** currency names as statements print them → ISO code (臺銀、兆豐) */
+  D.CCY = {
+    新臺幣: "TWD", 新台幣: "TWD", 美金: "USD", 美元: "USD", 澳幣: "AUD", 澳元: "AUD", 南非幣: "ZAR", 南非鍰: "ZAR",
+    日圓: "JPY", 日幣: "JPY", 歐元: "EUR", 港幣: "HKD", 人民幣: "CNY", 英鎊: "GBP", 加幣: "CAD", 加拿大幣: "CAD",
+    紐幣: "NZD", 紐西蘭幣: "NZD", 新加坡幣: "SGD", 瑞士法郎: "CHF", 泰銖: "THB",
+  };
+  /** 放款 rows in an account summary: not deposits, skipped (合庫、王道) */
+  D.LOAN_RE = /貸|放款|透支|授信/;
 
   /* ------------------------------ registry ------------------------------ */
   D.list = [];

@@ -1,4 +1,4 @@
-/* core.js — shared utilities + PDF text layer (owner: lead)
+/* core.js — shared utilities + PDF text layer
  * Classic script. Attaches to globalThis.CC. Works in the browser (global pdfjsLib)
  * and in Node tests (set globalThis.pdfjsLib = require(legacy build) before loading).
  * Dates are ISO strings 'YYYY-MM-DD' everywhere (no Date objects, no time zones).
@@ -21,6 +21,7 @@
   U.NUM_RE = /^[+-]?\$?[\d,]+(\.\d+)?元?$/;
   U.ROC_RE = /^(\d{3})[\/?](\d{2})[\/?](\d{2})$/;
   U.MD_RE = /^(\d{2})\/(\d{2})$/;
+  U.YMD_RE = /^(\d{4})\/(\d{2})\/(\d{2})$/;
 
   U.isNum = (s) => U.NUM_RE.test(U.nfkc(s).replace(/ /g, ""));
   /** '1,234.00' / '+1,234' / '-5,678' / '$42' / '250元' -> number. */
@@ -42,6 +43,11 @@
   U.roc = (s) => {
     const m = U.ROC_RE.exec(String(s || "").trim());
     return m ? U.iso(+m[1] + 1911, +m[2], +m[3]) : null;
+  };
+  /** Western date '2026/03/14' -> '2026-03-14'; invalid -> null. */
+  U.ymd = (s) => {
+    const m = U.YMD_RE.exec(String(s || ""));
+    return m ? U.iso(+m[1], +m[2], +m[3]) : null;
   };
   /** 'MM/DD' without year; year from closing date, previous year if month > closing month. */
   U.mdDate = (s, closingIso) => {

@@ -14,7 +14,6 @@
   const OUT_MAX = 347;          // 金額右緣小於此值＝支出欄，否則存入欄
   const BAL = [395, 458];       // 帳戶餘額欄的左緣範圍；備註從 ~450 起
   const NOTE_X = 440;
-  const isoDate = (s) => { const m = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(s); return m ? U.iso(+m[1], +m[2], +m[3]) : null; };
 
   const parse = (read) => {
     const lines = [];
@@ -35,13 +34,13 @@
         if (bal) {
           const type = nows(s[0].t), t = /(\d{4}\/\d{2}\/\d{2})~(\d{4}\/\d{2}\/\d{2})/.exec(tc);
           const e = { no: s[1].t, kind: /定存|定期/.test(type) ? "定期存款" : "活期儲蓄", closing: U.toNum(bal.t) };
-          if (e.kind === "定期存款" && t) e.term = { start: isoDate(t[1]), end: isoDate(t[2]), rate: null };
+          if (e.kind === "定期存款" && t) e.term = { start: U.ymd(t[1]), end: U.ymd(t[2]), rate: null };
           summary.push(e);
         }
         continue;
       }
       // 明細：帳號 | 日期 | 摘要 | 金額 | 餘額（+備註）
-      const date = s[1] && isoDate(s[1].t);
+      const date = s[1] && U.ymd(s[1].t);
       if (ACCT.test(s[0].t) && date) {
         const cells = s.slice(2);
         const desc = cells.filter((x) => x.x0 < 222 && !/^-?\$/.test(x.t)).map((x) => x.t).join(" ");

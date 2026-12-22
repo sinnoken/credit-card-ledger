@@ -8,7 +8,7 @@
   const U = CC.util, P = CC.pdf;
   const nows = U.nows;
   const ACCT_RE = /^[\dXx*]{6,}$/;
-  const LOAN_RE = /貸|放款|透支|授信/;
+  const LOAN_RE = CC.deposit.LOAN_RE;
   const AMT_RE = /^-?[\d,]+(\.\d+)?\*?$/; // a trailing * marks a 定存 pledged as collateral
 
   function parseKtb(read) {
