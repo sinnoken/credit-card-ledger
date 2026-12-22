@@ -1,4 +1,4 @@
-/* ocr.js — in-browser PP-OCRv3 text-line recognition for the 說明 cell (owner: agent B)
+/* ocr.js — in-browser PP-OCRv3 text-line recognition for the 說明 cell
  * Classic script. Attaches CC.ocr. DEFAULT_FIX and cleanup() work in Node; ensure()/recognize()
  * need a browser (fetch, canvas, globals `ort` from onnxruntime-web 1.14 and a pdf.js page).
  *

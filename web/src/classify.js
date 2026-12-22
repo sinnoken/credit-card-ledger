@@ -1,4 +1,4 @@
-/* classify.js — CC.classify, CC.reconcile (owner: agent C)
+/* classify.js — CC.classify, CC.reconcile
  * Faithful port of classify()/fix_ocr()/is_payment() and the main loop of convert_reference.py.
  */
 (function (g) {

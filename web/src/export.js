@@ -1,4 +1,4 @@
-/* export.js — CC.exporter (owner: agent C)
+/* export.js — CC.exporter
  * TSV for clipboard, xlsx (固定 / 浮動 / 核對結果) like convert_reference.py plus 繳費, 收入 and 轉帳 (payslips), save via downloads capability.
  * ExcelJS is referenced lazily as globalThis.ExcelJS.
  */

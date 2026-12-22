@@ -1,4 +1,4 @@
-/* banks.js — credit-card statements: shared helpers, finish(), the registry and detect (owner: agent A)
+/* banks.js — credit-card statements: shared helpers, finish(), the registry and detect
  * Port of parse_* / BANKS / detect in convert_reference.py, re-derived for the pdf.js text layer
  * (CC.pdf.read / CC.pdf.lines). Classic script; attaches CC.banks. Needs core.js loaded first.
  *
