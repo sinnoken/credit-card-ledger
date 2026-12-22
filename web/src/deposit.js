@@ -12,7 +12,8 @@
   const D = (CC.deposit = {});
   const round2 = CC.util.round2;
   const num = (v) => typeof v === "number" && Number.isFinite(v);
-  const nows = (s) => String(s || "").replace(/\s+/g, "").toLowerCase();
+  // detection key: no spaces, lower case (unlike U.nows, no NFKC — the keys are matched as printed)
+  const keyText = (s) => String(s || "").replace(/\s+/g, "").toLowerCase();
 
   D.TWD = "TWD";
 
@@ -30,10 +31,10 @@
    * `read.text` is already NFKC and lower-case; keys are compared without spaces.
    */
   D.detect = (read) => {
-    const text = nows(read && read.text);
+    const text = keyText(read && read.text);
     let best = null, bestN = 0, tie = false;
     for (const p of D.list) {
-      const n = p.keys.reduce((a, k) => a + (text.includes(nows(k)) ? 1 : 0), 0);
+      const n = p.keys.reduce((a, k) => a + (text.includes(keyText(k)) ? 1 : 0), 0);
       if (n < Math.min(2, p.keys.length)) continue;
       if (n > bestN) { best = p; bestN = n; tie = false; } else if (n === bestN) tie = true;
     }
