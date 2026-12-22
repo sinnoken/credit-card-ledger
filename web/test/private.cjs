@@ -1,4 +1,4 @@
-// Private-fixture gate. The real statements, the Python reference output, the owner's workbook and settings
+// Private-fixture gate. The real statements, the golden results, the owner's workbook and settings
 // are gitignored (test/fixtures/...). Tests call need()/skipUnless() so a public checkout runs the synthetic
 // checks and prints a clear SKIP for the rest instead of failing.
 const fs = require('fs'), path = require('path');

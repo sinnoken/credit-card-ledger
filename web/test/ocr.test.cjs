@@ -13,7 +13,8 @@ const expected = HAVE ? JSON.parse(fs.readFileSync(path.join(__dirname, 'fixture
 const UPDATE = process.argv.includes('--update');
 const OCR_GOLD = path.join(__dirname, 'fixtures/expected_ocr.json');
 const ocrGold = HAVE && !UPDATE && fs.existsSync(OCR_GOLD) ? JSON.parse(fs.readFileSync(OCR_GOLD, 'utf8')) : null;
-if (HAVE && !UPDATE && !ocrGold) console.log('NOTE expected_ocr.json absent: accuracy not checked (run with --update once, then check the text by hand)');
+// the statements are here but the accuracy baseline is not: fail rather than pass without checking accuracy
+if (HAVE && !UPDATE && !ocrGold) { console.log('FAIL expected_ocr.json absent: run with --update once, then check the text by hand'); process.exit(1); }
 const ocrNew = {};
 let ocrDiff = 0;
 const BANKS = {
@@ -98,11 +99,13 @@ assert.ok(CC.s2t.size > 1500 && CC.ocr.DEFAULT_FIX.length === 6);
       const exp = expected[file].rows.filter((r) => r.ocr);
       console.log(`\n${file}: ${res.rows.length} rows, recognize ${(res.ms / 1000).toFixed(2)} s (${(res.ms / Math.max(1, res.rows.length)).toFixed(0)} ms/row incl. 300 dpi render)`);
       assert.strictEqual(res.rows.length, exp.length, file + ' row count');
-      for (const r of res.rows) {
+      for (const [k, r] of res.rows.entries()) {
         const e = exp.find((x) => x.amount === r.amount && x.date === r.date);
         assert.ok(e, `${file} row ${r.date} ${r.amount} in expected`);
         assert.ok(r.norm, `${file} row ${r.date} ${r.amount}: recognised some text`);
-        const want = ocrGold && ocrGold[file] && ocrGold[file].find((x) => x.amount === r.amount && x.date === r.date);
+        // by position (row order is stable), so two rows with the same date and amount are told apart
+        const g = ocrGold && ocrGold[file] && ocrGold[file][k];
+        const want = g && g.date === r.date && g.amount === r.amount ? g : null;
         const same = !ocrGold || (want && want.text === r.text);
         if (!same) ocrDiff++;
         console.log(`  ${same ? '' : 'DIFF '}${r.date} ${String(r.amount).padStart(7)}  ocr="${r.text}"${same ? '' : `  want="${want ? want.text : '(row missing)'}"`}  conf=${r.conf.toFixed(2)} crop=${(r.cropLen / 1024).toFixed(1)}KB`);

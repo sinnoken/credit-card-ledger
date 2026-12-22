@@ -45,6 +45,15 @@ const { t, done } = L.runner();
     }
     console.log(`       (${wbRes.count} 摘要, ${wbRes.conflicts} conflicts)`);
   });
+  if (HAVE_WB) await t('a learned conflict on the owner settings is a guess until learned again', () => {
+    // keyword rules come before the learned map, so drop them: this checks the learned map alone
+    const s0 = { ...JSON.parse(JSON.stringify(sx)), rules: [] };
+    const cks = Object.keys(s0.learned).filter((k) => s0.learned[k].conflict);
+    for (const k of cks) assert.strictEqual(C.classify(s0.learned[k].desc, 'x', s0, null).guess, true, 'conflict is a guess');
+    if (!cks.length) return; // the owner's workbook has no conflicting 摘要
+    const s2 = S.learn(JSON.parse(JSON.stringify(s0)), s0.learned[cks[0]].desc, '書籍');
+    assert.deepStrictEqual(C.classify(s0.learned[cks[0]].desc, 'x', s2, null), { type: '書籍', guess: false });
+  });
 
   const synRows = [], synChecks = [];
   await t('process() on synthetic statements', () => {
