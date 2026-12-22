@@ -138,7 +138,9 @@ const payload = (f, mimeType) => ({ name: path.basename(f), mimeType, buffer: fs
     await page.click('#bal-view [data-balview="bank"]');
     const sum = await page.evaluate(() => {
       const S = CC.app.state, files = S.files.filter((f) => f.kind === 'deposit');
-      const printed = files.find((f) => f.bank.id === 'fubon').st.rates;
+      // the newest 富邦 statement's rates (D.rates takes the latest month; the golden set has more than one)
+      const fubon = files.filter((f) => f.bank.id === 'fubon').sort((a, b) => b.st.closing.localeCompare(a.st.closing))[0];
+      const printed = fubon.st.rates, rateMonth = fubon.st.closing.slice(0, 7);
       const all = CC.deposit.balanceRows(files, S.settings);
       // a balance is a point in time: of one account's months only the latest counts (the golden set has 中信 for two months)
       const lines = all.filter((l) => !all.some((x) => x !== l && x.bankId === l.bankId && x.ccy === l.ccy && x.month > l.month && CC.deposit.sameNo(x.no, l.no)));
@@ -147,12 +149,12 @@ const payload = (f, mimeType) => ({ name: path.basename(f), mimeType, buffer: fs
       return {
         banks: document.querySelectorAll('#sum-body tr').length, distinct: new Set(lines.map((l) => l.bankId)).size, older: all.length - lines.length,
         shown: +foot[6].textContent.replace(/,/g, ''), want, unknown: lines.filter((l) => l.ccy !== 'TWD' && !(printed[l.ccy] > 0)).length,
-        rates: document.getElementById('sum-rates').textContent, btn: document.getElementById('btn-bal').textContent,
+        rateMonth, rates: document.getElementById('sum-rates').textContent, btn: document.getElementById('btn-bal').textContent,
         views: [document.getElementById('bal-acct').hidden, document.getElementById('bal-bank').hidden],
         pressed: document.querySelector('#bal-view [data-balview="bank"]').getAttribute('aria-pressed'),
       };
     });
-    ok(sum.banks === sum.distinct && sum.older > 0 && sum.unknown === 0 && Math.abs(sum.shown - sum.want) <= 1 && /台北富邦 2026-10 月底買匯/.test(sum.rates) && !/預設|缺匯率/.test(sum.rates)
+    ok(sum.banks === sum.distinct && sum.older > 0 && sum.unknown === 0 && Math.abs(sum.shown - sum.want) <= 1 && sum.rates.includes(`台北富邦 ${sum.rateMonth} 月底買匯`) && !/預設|缺匯率/.test(sum.rates)
       && /^複製彙整（\d+ 家）$/.test(sum.btn) && sum.views.join() === 'true,false' && sum.pressed === 'true',
       `依銀行彙整: ${sum.banks} banks, 總計 matches the latest month-end balance of each account (${sum.older} older left out) at the 富邦 rates, rates named as 富邦's`);
     await page.click('#sum-head [data-ssort="total"]');
