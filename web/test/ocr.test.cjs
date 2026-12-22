@@ -1,4 +1,6 @@
-// node test/ocr.test.cjs — CC.ocr in Playwright Chromium against CTBC.pdf / TCB.pdf (rows from expected_card.json).
+// node test/ocr.test.cjs [--update] — CC.ocr in Playwright Chromium against CTBC.pdf / TCB.pdf (rows from expected_card.json).
+// Accuracy: each OCR row's text must equal expected_ocr.json (private golden set, read and checked by hand once).
+// --update: OCR or cleanup changed on purpose; check the new text against the statements, then rewrite expected_ocr.json.
 const path = require('path'), fs = require('fs'), assert = require('assert');
 const { chromium } = require('playwright');
 const { serve, routeCdn } = require('./serve.cjs');
@@ -8,6 +10,12 @@ const { need } = require('./private.cjs');
 // Recognising real 說明 cells needs the private statements + the card golden set; model load / cache / failure paths do not.
 const HAVE = need(['expected_card.json', 'pdf/CTBC.pdf', 'pdf/TCB.pdf'], 'ocr.test: recognise CTBC/TCB 說明 cells');
 const expected = HAVE ? JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/expected_card.json'), 'utf8')) : {};
+const UPDATE = process.argv.includes('--update');
+const OCR_GOLD = path.join(__dirname, 'fixtures/expected_ocr.json');
+const ocrGold = HAVE && !UPDATE && fs.existsSync(OCR_GOLD) ? JSON.parse(fs.readFileSync(OCR_GOLD, 'utf8')) : null;
+if (HAVE && !UPDATE && !ocrGold) console.log('NOTE expected_ocr.json absent: accuracy not checked (run with --update once, then check the text by hand)');
+const ocrNew = {};
+let ocrDiff = 0;
 const BANKS = {
   'CTBC.pdf': { date: [0, 110], amt: [230, 310], desc: [100, 230] },
   'TCB.pdf': { date: [25, 140], amt: [290, 350], desc: [140, 300] },
@@ -94,11 +102,16 @@ assert.ok(CC.s2t.size > 1500 && CC.ocr.DEFAULT_FIX.length === 6);
         const e = exp.find((x) => x.amount === r.amount && x.date === r.date);
         assert.ok(e, `${file} row ${r.date} ${r.amount} in expected`);
         assert.ok(r.norm, `${file} row ${r.date} ${r.amount}: recognised some text`);
-        console.log(`  ${r.date} ${String(r.amount).padStart(7)}  ocr="${r.text}"  conf=${r.conf.toFixed(2)} crop=${(r.cropLen / 1024).toFixed(1)}KB`);
+        const want = ocrGold && ocrGold[file] && ocrGold[file].find((x) => x.amount === r.amount && x.date === r.date);
+        const same = !ocrGold || (want && want.text === r.text);
+        if (!same) ocrDiff++;
+        console.log(`  ${same ? '' : 'DIFF '}${r.date} ${String(r.amount).padStart(7)}  ocr="${r.text}"${same ? '' : `  want="${want ? want.text : '(row missing)'}"`}  conf=${r.conf.toFixed(2)} crop=${(r.cropLen / 1024).toFixed(1)}KB`);
         assert.ok(r.crop && r.crop.startsWith('data:image/png;base64'), 'crop is a PNG dataURL');
         assert.ok(r.cropLen < 60000, 'crop kept small');
       }
       assert.deepStrictEqual(res.empty.map((x) => x.text), ['', ''], 'no-ink requests give empty text');
+      ocrNew[file] = res.rows.map((r) => ({ date: r.date, amount: r.amount, text: r.text }));
+      if (ocrGold) assert.strictEqual((ocrGold[file] || []).length, res.rows.length, file + ': expected_ocr.json row count');
     }
 
     // reload: model must now come from IndexedDB
@@ -125,5 +138,10 @@ assert.ok(CC.s2t.size > 1500 && CC.ocr.DEFAULT_FIX.length === 6);
     await browser.close();
     server.close();
   }
+  if (UPDATE && HAVE) {
+    fs.writeFileSync(OCR_GOLD, JSON.stringify(ocrNew, null, 1) + '\n');
+    console.log('\nwrote expected_ocr.json: check each text against the statements before trusting it');
+  }
+  if (ocrDiff) { console.log(`\nFAIL: ${ocrDiff} OCR row(s) differ from expected_ocr.json`); process.exit(1); }
   console.log('\nocr.test: all passed');
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -14,7 +14,7 @@ node test/fold.test.cjs         # 步驟自動收合
 node test/payslip.test.cjs      # 薪資單 .eml／貼上內文 → 收入、固定與轉帳
 node test/deposit.test.cjs      # 銀行存款對帳單：逐戶核對、轉成轉帳列、帳戶餘額彙整（合成資料）
 node test/dep_<銀行>.test.cjs   # 各家存款解析器（bot cathay ctbc first fubon ktb mega nextbank tcb tsb，合成版面）
-node test/ocr.test.cjs          # 瀏覽器 OCR（Playwright + Chromium）
+node test/ocr.test.cjs          # 瀏覽器 OCR 與辨識結果（Playwright + Chromium；--update 重寫 expected_ocr.json）
 bash scripts/py.sh build.py && node test/e2e.test.cjs   # 整頁流程（Playwright）
 node test/pages.test.cjs        # dist/site 以一般網站方式執行（無 claude.ai 功能、瀏覽器下載）
 ```
@@ -37,7 +37,7 @@ CI（`.github/workflows/pages.yml`）自動跑 `test/*.test.cjs` 裡所有合成
 | `dep_<銀行>` | 各家存款對帳單解析器的合成版面 |
 | `card_golden` | 信用卡黃金範本：`pdf/` 的每份帳單重新解析，偵測到的銀行、結帳日、上期、本期、繳款截止日、警告與每一列（OCR 銀行只記哪幾列要 OCR）都和 `expected_card.json` 一致，而且核對通過；輸出只能有 SPEC 的 `Statement0` 列出的欄位|
 | `dep_golden` | 黃金範本：`dep/` 的每份真實對帳單重新解析，偵測到的銀行、期末、警告、每個帳戶與每筆明細都和 `expected_dep.json` 一致，而且核對通過；輸出只能有 SPEC 的 `Statement`／`Account` 列出的欄位；不一致時只指出哪一份、哪個帳戶第幾筆的哪個欄位，不印出金額與帳號 |
-| `ocr` | 模型下載、快取與失敗處理；有私人帳單時，中信、合庫要 OCR 的列數與 `expected_card.json` 相同，每列都辨識出文字 |
+| `ocr` | 模型下載、快取與失敗處理；有私人帳單時，中信、合庫要 OCR 的列數與 `expected_card.json` 相同，每列辨識出的文字與 `expected_ocr.json` 逐字相同 |
 | `e2e` | 放入 `pdf/` 的所有帳單：每份讀到的列數與 `expected_card.json` 相同、核對通過；審核表的筆數等於各帳單的列扣掉繳款列（不漏不重複），頁面上的總數、固定、浮動與列一致；鍵盤操作、修改與匯出 xlsx（模擬 `downloads`）。需要 `pdf/`、`expected_card.json`、`分類參考.xlsx` |
 | `pages` | 建置出的網站在一般瀏覽器可用；設定頁的外幣匯率會儲存、清空回到預設；有 `dep/` 時，存款對帳單只出帳戶餘額（審核表沒有明細列），帳戶餘額預設開「依銀行彙整」、可排序，依銀行彙整的總計等於各帳戶最新月底餘額依富邦匯率換算後的合計（測試自己算），依交易明細的筆數等於各帳戶明細的合計（含兩個月份、備註；中信的摘要由 OCR 讀出，不是空的或「需人工確認」） |
 
@@ -49,6 +49,7 @@ CI（`.github/workflows/pages.yml`）自動跑 `test/*.test.cjs` 裡所有合成
 | --- | --- |
 | `pdf/*.pdf` | 解密後的信用卡帳單，每家銀行一份（BOT、CATHAY、CTBC、FIRST、FUBON、MEGA、TCB、TSB）；`card_golden`、`e2e` 讀全部、對照 `expected_card.json`，`banks_edge`、`ocr` 讀合庫、中信 |
 | `expected_card.json` | `pdf/` 驗證過的解析結果；`node test/card_golden.test.cjs --update` 產生（每份都要認得出銀行、核對通過才會寫入），繳款截止日與 `expected_due.json` 一致 |
+| `expected_ocr.json` | 中信、合庫每一列 OCR 讀出的說明（經簡轉繁與內建修正）；`node test/ocr.test.cjs --update` 產生，寫入後要對照帳單逐列確認一次。OCR 或修正規則刻意改過時才重寫 |
 | `分類參考.xlsx` | 你的帳本（「固定」「浮動」或「Spend2」「Spend1」），用來學「摘要 → 類型」；可以是 `帳本.xlsx` 的複本 |
 | `personal-settings.json` | 在網頁「設定 → 匯出設定 JSON」存下的個人設定，學分類前先匯入（選用） |
 | `薪給/*.eml` | 你的薪資單信件（選用；搭配 `帳本.xlsx` 會再檢查分類） |
